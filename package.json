@@ -1,0 +1,42 @@
+{
+  "name": "sakshi-wage-ledger",
+  "version": "5.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "node server/dev.mjs",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --import tsx --test src/ledger.test.ts tests/domain.test.ts tests/voice.test.ts tests/providers.test.ts tests/employment.test.ts tests/shared-backend.test.mjs tests/v5-reliability.test.ts",
+    "preview": "vite preview --host 0.0.0.0",
+    "format": "prettier --write src shared server tests vite.config.ts",
+    "typecheck": "tsc --noEmit",
+    "doctor": "node --env-file-if-exists=.env --import tsx server/doctor.mjs",
+    "eval": "node --import tsx tests/evaluate.ts",
+    "build:hosted": "npm run build && node scripts/build-hosted.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "idb": "^8.0.2",
+    "jspdf": "^4.2.1",
+    "lucide-react": "^0.468.0",
+    "multer": "^2.0.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/node": "^22.0.0",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "esbuild": "^0.25.12",
+    "fake-indexeddb": "^6.2.8",
+    "prettier": "^3.10.1",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  }
+}

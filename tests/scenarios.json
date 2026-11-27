@@ -1,0 +1,92 @@
+[
+  {
+    "id": "telugu-work-roman",
+    "language": "te-IN",
+    "text": "Ivala Sharma gari intlo pani chesanu, 500 baaki undi.",
+    "expected": { "intent": "log_work", "employer": "Sharma ji", "agreed": 500, "paid": 0 }
+  },
+  {
+    "id": "telugu-work-native",
+    "language": "te-IN",
+    "text": "ఈ రోజు శర్మ గారి ఇంట్లో పని చేశాను, ౫౦౦ బాకీ ఉంది.",
+    "expected": { "intent": "log_work", "employer": "Sharma ji", "agreed": 500 }
+  },
+  {
+    "id": "hindi-payment-roman",
+    "language": "hi-IN",
+    "text": "Sharma ji ne aaj 200 rupaye de diye.",
+    "expected": { "intent": "log_payment", "paid": 200 }
+  },
+  {
+    "id": "hindi-payment-native",
+    "language": "hi-IN",
+    "text": "शर्मा जी ने आज दो सौ रुपये दिए।",
+    "expected": { "intent": "log_payment", "paid": 200 }
+  },
+  {
+    "id": "balance",
+    "language": "hi-IN",
+    "text": "Sharma ji ka kitna baaki hai?",
+    "expected": { "intent": "query_balance", "employer": "Sharma ji" }
+  },
+  {
+    "id": "statement",
+    "language": "hi-IN",
+    "text": "Statement banao",
+    "expected": { "intent": "generate_statement", "employer": "Sharma ji" }
+  },
+  {
+    "id": "english-driver",
+    "language": "en-IN",
+    "text": "I did driving for Gupta ji, 850 rupees unpaid.",
+    "expected": { "intent": "log_work", "work": "Driving", "agreed": 850 }
+  },
+  {
+    "id": "telugu-cooking",
+    "language": "te-IN",
+    "text": "Reddy gari vanta cooking pani 300",
+    "expected": { "intent": "log_work", "work": "Cooking", "agreed": 300 }
+  },
+  {
+    "id": "watchman",
+    "language": "en-IN",
+    "text": "Gupta ji security work 1500 pending",
+    "expected": { "intent": "log_work", "work": "Security", "agreed": 1500 }
+  },
+  {
+    "id": "new-employer",
+    "language": "en-IN",
+    "text": "I worked for Mehta ji, 600 unpaid.",
+    "expected": { "intent": "log_work", "employer": "Mehta ji", "agreed": 600 }
+  },
+  {
+    "id": "multiple-employers",
+    "language": "en-IN",
+    "text": "Reddy and Sharma work 500",
+    "expected": null
+  },
+  {
+    "id": "multiple-amounts",
+    "language": "en-IN",
+    "text": "Sharma ji work 500 paid 200",
+    "expected": null
+  },
+  {
+    "id": "missing-amount",
+    "language": "te-IN",
+    "text": "Sharma gari intlo pani chesanu",
+    "expected": null
+  },
+  {
+    "id": "negative-payment",
+    "language": "hi-IN",
+    "text": "Sharma ji ne 200 nahi diye",
+    "expected": null
+  },
+  {
+    "id": "future-work",
+    "language": "en-IN",
+    "text": "Sharma ji work tomorrow 500",
+    "expected": null
+  }
+]
