@@ -2,12 +2,40 @@
 
 ## Product follow-up: automated and observed checks
 
-Latest local verification: 81 regression tests, 15 deterministic transcript fixtures
-and 8 Chromium journeys passed. Browser journeys include fresh private entry with
+Latest local verification: 82 regression tests, 15 deterministic transcript fixtures
+and 9 Chromium journeys passed. Browser journeys include fresh private entry with
 language persistence, contextual corrections, narrow-screen Hindi invitations,
 offline invitation acceptance with accurate receipt reconciliation, and production
 service-worker reload without network access. The offline check caught and fixed
 `Vary` matching on immutable precached assets. Updates wait for open tabs to close.
+
+The selected-private-record journey uses two real test accounts. It verifies an
+explicit recipient and review step, no shared write before confirmation, one pending
+proposal after double-click, source reference preservation, the unchanged private
+record count and detection of a previously shared source after returning to it.
+Stable SHA-256-derived request IDs are account-scoped by server receipts. They link
+the source and proposal; they are not proof of the underlying work or payment.
+Private and shared balances remain separate. Historical work and monthly wages
+retain their existing validation boundaries rather than being silently reclassified.
+
+The current README provides one current demonstration and setup flow. Older release
+instructions are archived in version-history.md. No public deployment is claimed.
+
+## Participant observation sheet
+
+For each willing participant, record a pseudonymous session ID, preferred language,
+device/browser, wage arrangement and whether they share their phone. Use fictional
+financial examples. For each task below, record completion without help, assistance,
+wrong person/amount/date/direction, correction attempts and elapsed task time. Ask
+the participant to explain the resulting status and balance in their own words.
+Record microphone failures and environmental noise separately from interpretation
+errors. Do not infer acoustic accuracy from the deterministic transcript fixtures.
+
+Repeat a short glance-comprehension check on Home, Review and Records. Ask what the
+main action is, what the largest amount means, where the record is stored and
+whether agreement has happened. Compare the answers with the intended meaning.
+Document actual first taps and confusing labels. This is a study protocol, not a
+claim that a study or eye-tracking session has taken place.
 
 Visual inspection moved the personal microphone above balances and typed entry so
 it is visible on the first phone viewport. Empty notebooks use a dash and an explicit

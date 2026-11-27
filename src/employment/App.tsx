@@ -1,3 +1,5 @@
+import { PrivateShare } from './PrivateShare'
+import type { Entry } from '../ledger'
 import { Copy, useText } from './copy'
 import { BalanceExplanation } from './BalanceExplanation'
 import { useEffect, useMemo, useState } from 'react'
@@ -637,6 +639,8 @@ function Workspace({
   onLegacy,
   available,
   inviteCode,
+  privateEntry,
+  closePrivateShare,
 }: {
   actor: string
   session: Session | null
@@ -646,6 +650,8 @@ function Workspace({
   onLegacy: () => void
   available: boolean
   inviteCode: string
+  privateEntry: Entry | null
+  closePrivateShare: () => void
 }) {
   const ui = useText()
 
@@ -919,9 +925,15 @@ function Workspace({
                   {queue.length}{' '}
                   {choose(
                     lang,
-                    'records waiting for sync',
-                    'రికార్డులు సింక్ కోసం వేచి ఉన్నాయి',
-                    'रिकॉर्ड सिंक का इंतज़ार कर रहे हैं',
+                    queue.some((q) => q.error)
+                      ? 'saved requests · some need attention'
+                      : 'records waiting for delivery',
+                    queue.some((q) => q.error)
+                      ? 'సేవ్ చేసిన అభ్యర్థనలు · సమీక్ష అవసరం'
+                      : 'రికార్డులు పంపడానికి వేచి ఉన్నాయి',
+                    queue.some((q) => q.error)
+                      ? 'सेव अनुरोध · समीक्षा चाहिए'
+                      : 'रिकॉर्ड पहुँचने का इंतज़ार कर रहे हैं',
                   )}
                 </b>
                 <p>
@@ -935,6 +947,9 @@ function Workspace({
                 {queue.map((q) => (
                   <div className="v4-row" key={q.cmd.id}>
                     <small>
+                      {q.error && (
+                        <b>{choose(lang, 'Needs attention', 'సమీక్ష అవసరం', 'समीक्षा चाहिए')} · </b>
+                      )}
                       {choose(
                         lang,
                         q.cmd.type.startsWith('invite.')
@@ -961,6 +976,23 @@ function Workspace({
                       )}
                       {q.error ? ' · ' + q.error : ''}
                     </small>
+                    {q.error && (
+                      <button
+                        className="v4-inline"
+                        disabled={busy}
+                        onClick={() => {
+                          navigate(q.cmd.type.startsWith('invite.') ? 'People' : 'Ledger')
+                          void store.refresh()
+                        }}
+                      >
+                        {choose(
+                          lang,
+                          'Review latest records',
+                          'తాజా రికార్డులు చూడండి',
+                          'ताज़ा रिकॉर्ड देखें',
+                        )}
+                      </button>
+                    )}
                     <button
                       className="v4-inline"
                       disabled={busy}
@@ -1024,7 +1056,21 @@ function Workspace({
               />
             ) : (
               <>
-                {tab === 'Today' && (
+                {privateEntry && (
+                  <PrivateShare
+                    key={actor + privateEntry.id}
+                    entry={privateEntry}
+                    state={state}
+                    actor={actor}
+                    demo={demo}
+                    busy={busy}
+                    queue={queue}
+                    submit={store.submit}
+                    onLogin={onAuth}
+                    onClose={closePrivateShare}
+                  />
+                )}
+                {tab === 'Today' && !privateEntry && (
                   <Today
                     {...props}
                     lang={lang}
@@ -1086,7 +1132,15 @@ function Workspace({
     </UiLanguage.Provider>
   )
 }
-export function SharedEmploymentApp({ openLegacy }: { openLegacy: () => void }) {
+export function SharedEmploymentApp({
+  openLegacy,
+  privateEntry,
+  closePrivateShare,
+}: {
+  openLegacy: () => void
+  privateEntry: Entry | null
+  closePrivateShare: () => void
+}) {
   const ui = useText()
 
   const [session, setSession] = useState<Session | null>(initialSession),
@@ -1140,6 +1194,8 @@ export function SharedEmploymentApp({ openLegacy }: { openLegacy: () => void }) 
       onLegacy={openLegacy}
       available={available}
       inviteCode={inviteCode}
+      privateEntry={privateEntry}
+      closePrivateShare={closePrivateShare}
     />
   )
 }

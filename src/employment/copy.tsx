@@ -3,6 +3,38 @@ import type { Lang } from '../../shared/contracts'
 
 // Shared interface copy. Names, user-entered descriptions and historical events are not translated.
 const messages: Record<string, [string, string]> = {
+  'Practice record · saved in this browser': [
+    'ప్రాక్టీస్ రికార్డు · ఈ బ్రౌజర్‌లో సేవ్ అయింది',
+    'अभ्यास रिकॉर्ड · इस ब्राउज़र में सेव',
+  ],
+  'This request is already saved on this phone. Sync or review the original request before changing it.':
+    [
+      'ఈ అభ్యర్థన ఫోన్‌లో ఉంది. మార్చే ముందు అసలు అభ్యర్థన సింక్ చేయండి లేదా సమీక్షించండి.',
+      'यह अनुरोध फ़ोन पर सेव है। बदलने से पहले मूल अनुरोध सिंक करें या जाँचें।',
+    ],
+  'Choose a relationship where you are the worker.': [
+    'మీరు పనిచేసే సంబంధాన్ని ఎంచుకోండి.',
+    'वह संबंध चुनें जिसमें आप कर्मचारी हैं।',
+  ],
+  'Reversals cannot be shared as new records.': [
+    'రద్దులను కొత్త రికార్డులుగా పంచుకోలేరు.',
+    'उलटे रिकॉर्ड नए रिकॉर्ड के रूप में साझा नहीं हो सकते।',
+  ],
+  'This record needs a positive amount.': [
+    'ఈ రికార్డుకు సున్నా కంటే ఎక్కువ మొత్తం అవసరం.',
+    'इस रिकॉर्ड में शून्य से बड़ी रकम चाहिए।',
+  ],
+  'Shorten the description before sharing.': [
+    'పంచుకునే ముందు వివరణ తగ్గించండి.',
+    'साझा करने से पहले विवरण छोटा करें।',
+  ],
+  'Use the monthly wage form for this relationship; individual work notes are attendance.': [
+    'ఈ సంబంధానికి నెల జీతం ఫారం వాడండి. విడి పని నోట్లు హాజరు మాత్రమే.',
+    'इस संबंध के लिए मासिक वेतन फ़ॉर्म इस्तेमाल करें; अलग काम के नोट हाज़िरी हैं।',
+  ],
+  'Could not share this record.': ['ఈ రికార్డు పంచుకోలేకపోయాము.', 'यह रिकॉर्ड साझा नहीं हो सका।'],
+  'Delivered to shared records': ['ఉమ్మడి రికార్డులకు చేరింది', 'साझा रिकॉर्ड तक पहुँचा'],
+  'Acknowledgement is separate from delivery.': ['పంపడం, అంగీకరించడం వేరు.', 'पहुँचना और स्वीकृति अलग हैं।'],
   'Please enter a valid value.': ['సరైన విలువ ఇవ్వండి.', 'सही मान दर्ज करें।'],
   'Enter a positive amount with at most two decimal places.': [
     'సున్నా కంటే ఎక్కువ మొత్తం, రెండు దశాంశాల వరకు ఇవ్వండి.',

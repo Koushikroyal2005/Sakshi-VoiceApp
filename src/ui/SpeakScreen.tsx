@@ -186,7 +186,11 @@ export function SpeakScreen({
                     ? l('Say yes, no or a correction', 'అవును లేదా సవరణ చెప్పండి', 'हाँ, नहीं या सुधार बोलें')
                     : stage === 'clarify'
                       ? l('Answer the question', 'సమాధానం చెప్పండి', 'जवाब दें')
-                      : l('Tap to speak', 'మాట్లాడటానికి నొక్కండి', 'बोलने के लिए दबाएँ')}
+                      : l(
+                          'Record work or payment',
+                          'పని లేదా చెల్లింపు నమోదు చేయండి',
+                          'काम या भुगतान दर्ज करें',
+                        )}
         </strong>
         <div className="mic-caption">
           <span className="tiny-dot" />{' '}
@@ -328,8 +332,23 @@ export function SpeakScreen({
           )}
           <div className="confirm-date">
             <CalendarDays size={15} /> {dateLabel(pending.date)} ·{' '}
-            {pending.intent === 'log_work' ? 'Unpaid work' : 'Payment received'}
+            {pending.intent === 'log_work'
+              ? l('Earned · unpaid work', 'సంపాదన · చెల్లించని పని', 'कमाई · अवैतनिक काम')
+              : l('Payment received', 'చెల్లింపు అందింది', 'भुगतान प्राप्त')}
           </div>
+          <p className="workspace-note">
+            {scope === 'demo'
+              ? l(
+                  'Practice record · sample notebook',
+                  'ప్రాక్టీస్ రికార్డు · నమూనా',
+                  'अभ्यास रिकॉर्ड · नमूना बही',
+                )
+              : l(
+                  'Private record · saved only on this device',
+                  'వ్యక్తిగత రికార్డు · ఈ పరికరంలో మాత్రమే',
+                  'निजी रिकॉर्ड · केवल इस डिवाइस पर',
+                )}
+          </p>
           <div className="actions">
             <button
               className="primary"
@@ -372,7 +391,7 @@ export function SpeakScreen({
           </div>
           <button className="primary full" onClick={() => shareEntry(saved)}>
             <MessageCircle size={20} />{' '}
-            {l('Send WhatsApp Proof', 'WhatsApp లో పంపండి', 'WhatsApp पर भेजें')}
+            {l('Share record on WhatsApp', 'WhatsApp లో పంపండి', 'WhatsApp पर भेजें')}
           </button>
           <ReceiptProof key={saved.id} entry={saved} demo={scope === 'demo'} />
           <button className="text-button" onClick={() => controller.reset()}>

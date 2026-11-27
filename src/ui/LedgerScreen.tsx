@@ -17,7 +17,9 @@ export function LedgerScreen({
   names,
   openStatement,
   shareEntry,
+  onShareConnected,
 }: {
+  onShareConnected?: (entry: Entry) => void
   lang: Lang
   reverseEntry: (id: string) => Promise<void>
   rows: Entry[]
@@ -159,6 +161,15 @@ export function LedgerScreen({
                       </div>
                       {r.type !== 'TRANSACTION_REVERSED' && !reversed.has(r.id) && (
                         <div className="reversal-action">
+                          {onShareConnected && (
+                            <button className="text-button" onClick={() => onShareConnected(r)}>
+                              {l(
+                                'Share with a connected person',
+                                'కనెక్ట్ అయిన వ్యక్తితో పంచుకోండి',
+                                'जुड़े व्यक्ति से साझा करें',
+                              )}
+                            </button>
+                          )}
                           {review === r.id ? (
                             <>
                               <p>

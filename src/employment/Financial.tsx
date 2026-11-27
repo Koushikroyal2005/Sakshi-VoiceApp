@@ -173,11 +173,12 @@ export function ClaimCard({
           · v{c.version}
         </span>
       </div>
-      {c.kind === 'work' && ag && ag.rate !== c.amount && ag.unit !== 'hour' && (
-        <p className="v4-warning">
-          Differs from agreed {rupees(ag.rate)} / {ag.unit}. Review the amount.
-        </p>
-      )}
+      <p className="v4-note">
+        <Copy
+          text={demo ? 'Practice record · saved in this browser' : 'Delivered to shared records'}
+        />{' '}
+        · <Copy text="Acknowledgement is separate from delivery." />
+      </p>
       {c.kind === 'reversal' && (
         <p className="v4-note">
           Reverses {state.claims.find((x) => x.id === c.targetId)?.description || 'record'}.

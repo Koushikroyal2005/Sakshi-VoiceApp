@@ -198,7 +198,11 @@ export function useEmployment(actor: string, session: Session | null) {
     }
   }, [scope, refresh, session, actor, sync, readQueue])
 
-  async function submit(type: string, data: Record<string, unknown>): Promise<SubmissionResult> {
+  async function submit(
+    type: string,
+    data: Record<string, unknown>,
+    commandId?: string,
+  ): Promise<SubmissionResult> {
     const owner = scope.capture()
     if (!owner) return false
     if (mutation.current) {
@@ -206,7 +210,7 @@ export function useEmployment(actor: string, session: Session | null) {
       return false
     }
     const operation = {},
-      cmd = makeCommand(type, data)
+      cmd = { ...makeCommand(type, data), ...(commandId ? { id: commandId } : {}) }
     mutation.current = operation
     scope.invalidateReads()
     setBusy(true)
@@ -218,6 +222,14 @@ export function useEmployment(actor: string, session: Session | null) {
         await offlineRepository.enqueue(actor, cmd)
         persisted = true
         const q = await readQueue(owner)
+        const existing = q.find((item) => item.cmd.id === cmd.id)
+        if (existing && JSON.stringify(existing.cmd.data) !== JSON.stringify(cmd.data)) {
+          if (scope.owns(owner))
+            setError(
+              'This request is already saved on this phone. Sync or review the original request before changing it.',
+            )
+          return { status: 'queued', commandId: cmd.id }
+        }
         if (!scope.owns(owner) || q[0]?.cmd.id !== cmd.id)
           return { status: 'queued', commandId: cmd.id }
       }

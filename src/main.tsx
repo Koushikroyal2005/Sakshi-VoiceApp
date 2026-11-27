@@ -19,7 +19,7 @@ type Tab = 'Speak' | 'Ledger' | 'Statement'
 const exporter = new PdfStatementExporter()
 const sharing = new WhatsAppShareAdapter()
 const share = (text: string) => sharing.open(text)
-function LegacyApp() {
+function LegacyApp({ onShare }: { onShare: (entry: Entry) => void }) {
   const [scope, setScope] = useState<'demo' | 'personal'>(() =>
     localStorage.getItem('sakshi-scope') === 'personal' ? 'personal' : 'demo',
   )
@@ -27,6 +27,7 @@ function LegacyApp() {
     <Workbench
       key={scope}
       scope={scope}
+      onShare={onShare}
       switchScope={(s) => {
         localStorage.setItem('sakshi-scope', s)
         setScope(s)
@@ -37,8 +38,10 @@ function LegacyApp() {
 function Workbench({
   scope,
   switchScope,
+  onShare,
 }: {
   scope: 'demo' | 'personal'
+  onShare: (entry: Entry) => void
   switchScope: (s: 'demo' | 'personal') => void
 }) {
   const { controller, state } = useVoiceWorkbench(scope)
@@ -113,7 +116,11 @@ function Workbench({
               <div className="wordmark">
                 sakshi<span>.</span>
               </div>
-              <small>PERSONAL NOTEBOOK</small>
+              <small>
+                {scope === 'demo'
+                  ? l('PRACTICE · SAMPLE DATA', 'ప్రాక్టీస్ · నమూనా', 'अभ्यास · नमूना')
+                  : l('PRIVATE NOTEBOOK', 'వ్యక్తిగత నోట్‌బుక్', 'निजी बही')}
+              </small>
             </div>
           </div>
           <div className={'mode ' + (mode === 'live' ? 'live' : '')}>
@@ -176,6 +183,7 @@ function Workbench({
           {tab === 'Ledger' && (
             <LedgerScreen
               lang={state.lang}
+              onShareConnected={scope === 'personal' ? onShare : undefined}
               reverseEntry={(id) => controller.reverse(id)}
               rows={rows}
               names={names}
@@ -251,6 +259,7 @@ function Workbench({
   )
 }
 function App() {
+  const [privateEntry, setPrivateEntry] = useState<Entry | null>(null)
   const [welcome, setWelcome] = useState(
     () =>
       !localStorage.getItem('sakshi-started') &&
@@ -288,10 +297,18 @@ function App() {
       >
         ← Back to shared Sakshi
       </button>
-      <LegacyApp />
+      <LegacyApp
+        onShare={(entry) => {
+          setPrivateEntry(entry)
+          setLegacy(false)
+          localStorage.setItem('sakshi-home', 'shared')
+        }}
+      />
     </>
   ) : (
     <SharedEmploymentApp
+      privateEntry={privateEntry}
+      closePrivateShare={() => setPrivateEntry(null)}
       openLegacy={() => {
         localStorage.setItem('sakshi-scope', 'personal')
         localStorage.setItem('sakshi-home', 'personal')

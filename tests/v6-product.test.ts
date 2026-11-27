@@ -12,6 +12,41 @@ import { submissionMessage } from '../src/employment/submission'
 import { beginDraft } from '../src/conversation/engine'
 import { spokenCorrection } from '../src/employment/spoken-correction'
 import { claimReadback } from '../src/employment/voice-review'
+import { privateShareData, privateShareId } from '../src/employment/private-share'
+import { execute } from '../shared/employment/engine'
+import type { Entry } from '../src/ledger'
+
+test('private sharing preserves the original, keeps payment direction and replays once', async () => {
+  const source: Entry = {
+    id: 'selected-note',
+    employer: 'Sharma ji',
+    type: 'PAYMENT_RECEIVED',
+    work: 'Cash received',
+    agreed: 0,
+    paid: 200.25,
+    date: today,
+    timestamp: today + 'T12:00:00Z',
+  }
+  const original = structuredClone(source),
+    all = demoState()
+  const relation = all.relationships.find((r) => r.workerId === 'lakshmi')!
+  const data = privateShareData(source, all, 'lakshmi', relation.id)
+  assert.equal(data.amount, 20025)
+  assert.equal(data.payer, relation.employerId)
+  const command = { id: await privateShareId(source), type: 'claim.propose', data }
+  assert.equal(command.id, await privateShareId({ ...source }))
+  assert.ok(command.id.length <= 120)
+  const once = execute(all, 'lakshmi', command)
+  const twice = execute(once, 'lakshmi', command)
+  assert.equal(twice.claims.length, all.claims.length + 1)
+  assert.equal(twice.claims.at(-1)?.status, 'pending')
+  assert.deepEqual(source, original)
+  assert.throws(() => execute(once, 'lakshmi', { ...command, data: { ...data, amount: 30000 } }))
+  assert.throws(() => privateShareData(source, all, relation.employerId, relation.id))
+  assert.throws(() =>
+    privateShareData({ ...source, type: 'TRANSACTION_REVERSED' }, all, 'lakshmi', relation.id),
+  )
+})
 const today = '2026-11-27',
   state = project(demoState(), 'lakshmi')
 

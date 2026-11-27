@@ -9,6 +9,88 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
+test('selected private note shares only after review, remains private and cannot share twice', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const suffix = crypto.randomUUID().slice(0, 8)
+  const register = async (name: string) => {
+    const response = await page.request.post('/api/employment/register', {
+      data: {
+        name,
+        username: name.replaceAll(' ', '') + suffix,
+        password: 'browser-test-password-123',
+      },
+    })
+    expect(response.ok()).toBe(true)
+    return (await response.json()) as Session
+  }
+  const worker = await register('Lakshmi'),
+    employer = await register('Sharma ji')
+  const command = async (s: Session, type: string, data: Record<string, unknown>) => {
+    const response = await page.request.post('/api/employment/command', {
+      headers: { Authorization: 'Bearer ' + s.token },
+      data: { id: crypto.randomUUID(), type, data },
+    })
+    expect(response.ok()).toBe(true)
+    return (await response.json()) as EmploymentState
+  }
+  const code = crypto.randomUUID().replaceAll('-', '')
+  await command(worker, 'invite.create', { role: 'worker', label: 'Cleaning', code })
+  const connected = await command(employer, 'invite.accept', { code })
+  await page.evaluate(() => {
+    localStorage.setItem('sakshi-home', 'personal')
+    localStorage.setItem('sakshi-scope', 'personal')
+  })
+  await page.reload()
+  await page
+    .getByRole('textbox', { name: 'Type a record or question', exact: true })
+    .fill('Sharma ji cleaning work 500 today')
+  await page.getByRole('button', { name: 'Review', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Ledger', exact: true }).click()
+  await page.getByRole('button', { name: /Sharma ji.*500/ }).click()
+  await page.evaluate((s) => sessionStorage.setItem('sakshi-v4-session', JSON.stringify(s)), worker)
+  await page.getByRole('button', { name: 'Share with a connected person', exact: true }).click()
+  const panel = page.getByRole('region', { name: 'Share selected private record' })
+  await expect(panel.getByRole('button', { name: 'Review sharing', exact: true })).toBeDisabled()
+  await panel.getByRole('combobox').selectOption(connected.relationships[0].id)
+  await panel.getByRole('button', { name: 'Review sharing', exact: true }).click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  )
+  await page.screenshot({ path: 'test-results/private-share-review.png', fullPage: true })
+  const before = await page.request.get('/api/employment/state', {
+    headers: { Authorization: 'Bearer ' + worker.token },
+  })
+  expect((await before.json()).claims).toHaveLength(0)
+  await panel.getByRole('button', { name: 'Confirm sharing', exact: true }).dblclick()
+  await expect(panel.getByText('Delivered to shared records', { exact: true })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Confirm sharing', exact: true })).toHaveCount(0)
+  const after = await page.request.get('/api/employment/state', {
+    headers: { Authorization: 'Bearer ' + worker.token },
+  })
+  const state = (await after.json()) as EmploymentState
+  expect(state.claims).toHaveLength(1)
+  expect(state.claims[0].amount).toBe(50000)
+  expect(state.claims[0].status).toBe('pending')
+  expect(state.claims[0].reference).toMatch(/^Private note: /)
+  await panel.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: 'Account menu', exact: true }).click()
+  await page
+    .getByRole('button', { name: 'Personal notebook · on this device', exact: true })
+    .click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Ledger', exact: true }).click()
+  await expect(page.getByText('1 records', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /Sharma ji.*500/ }).click()
+  await page.getByRole('button', { name: 'Share with a connected person', exact: true }).click()
+  await expect(
+    page
+      .getByRole('region', { name: 'Share selected private record' })
+      .getByText('Delivered to shared records', { exact: true }),
+  ).toBeVisible()
+})
+
 test('two real accounts: unknown response replays once, acknowledgement and partial payment agree', async ({
   page,
   context,
@@ -58,12 +140,12 @@ test('two real accounts: unknown response replays once, acknowledgement and part
   )
   await typeRequest(page, 'Sharma ji work 500')
   await page.getByRole('button', { name: 'Save this record' }).click()
-  await expect(page.getByText('1 records waiting for sync', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 records waiting for delivery', { exact: true })).toBeVisible()
   await expect(
     page.locator('.v4-voice').getByText('Saved on this device.', { exact: false }),
   ).toBeVisible()
   await context.setOffline(false)
-  await expect(page.getByText('1 records waiting for sync', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('1 records waiting for delivery', { exact: true })).toHaveCount(0)
   await expect(
     page.locator('.v4-voice').getByText('Local delivery queue cleared.', { exact: false }),
   ).toBeVisible()
@@ -297,9 +379,9 @@ test('offline invitation acceptance stays queued until the server confirms it', 
   await page.getByRole('button', { name: 'Accept connection', exact: true }).click()
   await expect(page.locator('.v6-receipt')).toContainText('Waiting to confirm delivery')
   await expect(page.getByText('Relationship connected.', { exact: true })).toHaveCount(0)
-  await expect(page.getByText('1 records waiting for sync', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 records waiting for delivery', { exact: true })).toBeVisible()
   await context.setOffline(false)
-  await expect(page.getByText('1 records waiting for sync', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('1 records waiting for delivery', { exact: true })).toHaveCount(0)
   await expect(page.locator('.v4-relation').filter({ hasText: 'New Employer' })).toBeVisible()
   await expect(page.getByText('Waiting to confirm delivery.', { exact: false })).toHaveCount(0)
 })
