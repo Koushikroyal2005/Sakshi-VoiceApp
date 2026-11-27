@@ -1,5 +1,6 @@
+import { Copy, useText } from './copy'
 import { useState } from 'react'
-import { Users, Plus, Copy, Link2, MessageCircle } from 'lucide-react'
+import { Users, Plus, Copy as CopyIcon, Link2, MessageCircle } from 'lucide-react'
 import {
   type Agreement,
   type EmploymentState,
@@ -27,6 +28,7 @@ import {
 } from './common'
 import { api, type Session, userError } from './transport'
 import { WhatsAppShareAdapter } from '../domain/share'
+import { VoiceAliases } from './VoiceAliases'
 const sharing = new WhatsAppShareAdapter()
 export function AgreementCard({
   agreement: a,
@@ -41,6 +43,8 @@ export function AgreementCard({
   submit: Submit
   busy: boolean
 }) {
+  const ui = useText()
+
   const review = (action: string) =>
     submit('agreement.review', { entityId: a.id, version: a.version, action })
   return (
@@ -100,12 +104,14 @@ function AgreementForm({
   busy: boolean
   onClose: () => void
 }) {
+  const ui = useText()
+
   const [rid, setRid] = useState(
       selected || state.relationships.find((r) => !r.closedOn)?.id || '',
     ),
     ag = agreementAt(state, rid, istToday())
   return (
-    <FormBox title="Propose new wage terms" onClose={onClose}>
+    <FormBox title={ui('Propose new wage terms')} onClose={onClose}>
       <form
         onSubmit={async (e) => {
           e.preventDefault()
@@ -125,7 +131,8 @@ function AgreementForm({
         }}
       >
         <label>
-          Relationship
+          {' '}
+          <Copy text={'Relationship'} />{' '}
           <RelationPicker
             state={state}
             actor={actor}
@@ -137,7 +144,8 @@ function AgreementForm({
         </label>
         <div className="v4-fields" key={rid}>
           <label>
-            Rate (₹)
+            {' '}
+            <Copy text={'Rate (₹)'} />{' '}
             <input
               type="number"
               name="rate"
@@ -148,23 +156,30 @@ function AgreementForm({
             />
           </label>
           <label>
-            Wage unit
+            {' '}
+            <Copy text={'Wage unit'} />{' '}
             <select name="unit" defaultValue={ag?.unit || 'visit'}>
               {['visit', 'day', 'hour', 'month', 'task'].map((x) => (
-                <option key={x}>{x}</option>
+                <option key={x} value={x}>
+                  {ui(x)}
+                </option>
               ))}
             </select>
           </label>
           <label>
-            Payment frequency
+            {' '}
+            <Copy text={'Payment frequency'} />{' '}
             <select name="frequency" defaultValue={ag?.frequency || 'daily'}>
               {['daily', 'weekly', 'monthly', 'per-task'].map((x) => (
-                <option key={x}>{x}</option>
+                <option key={x} value={x}>
+                  {ui(x)}
+                </option>
               ))}
             </select>
           </label>
           <label>
-            Overtime ₹/hour
+            {' '}
+            <Copy text={'Overtime ₹/hour'} />{' '}
             <input
               type="number"
               min="0"
@@ -174,21 +189,29 @@ function AgreementForm({
             />
           </label>
           <label>
-            Leave terms
+            {' '}
+            <Copy text={'Leave terms'} />{' '}
             <select name="leave" defaultValue={ag?.leave || 'by-agreement'}>
               {['paid', 'unpaid', 'by-agreement'].map((x) => (
-                <option key={x}>{x}</option>
+                <option key={x} value={x}>
+                  {ui(x)}
+                </option>
               ))}
             </select>
           </label>
           <label>
-            Effective from
+            {' '}
+            <Copy text={'Effective from'} />{' '}
             <input name="date" type="date" min={istToday()} defaultValue={istToday()} required />
           </label>
         </div>
-        <p className="v4-note">No retroactive wage changes. Accepted terms remain in history.</p>
+        <p className="v4-note">
+          {' '}
+          <Copy text={'No retroactive wage changes. Accepted terms remain in history.'} />{' '}
+        </p>
         <button className="v4-primary v4-full" disabled={busy || !rid}>
-          Send terms for approval
+          {' '}
+          <Copy text={'Send terms for approval'} />{' '}
         </button>
       </form>
     </FormBox>
@@ -201,6 +224,8 @@ export function People(
     inviteCode: string
   },
 ) {
+  const ui = useText()
+
   const {
       state,
       actor,
@@ -237,10 +262,10 @@ export function People(
       <PageHeading
         kicker="YOUR NETWORK"
         title="People & agreements"
-        sub="Every relationship has its own schedule, wage terms and balance."
+        sub={ui('Every relationship has its own schedule, wage terms and balance.')}
         action={
           <button className="v4-primary" onClick={() => setForm('invite')}>
-            <Plus size={19} /> Connect
+            <Plus size={19} /> <Copy text={'Connect'} />{' '}
           </button>
         }
       />
@@ -249,51 +274,73 @@ export function People(
           <strong>
             {state.relationships.filter((x) => x.workerId === actor && !x.closedOn).length}
           </strong>
-          <span>Employers</span>
+          <span>
+            {' '}
+            <Copy text={'Employers'} />{' '}
+          </span>
         </div>
         <div>
           <strong>
             {state.relationships.filter((x) => x.employerId === actor && !x.closedOn).length}
           </strong>
-          <span>Workers</span>
+          <span>
+            {' '}
+            <Copy text={'Workers'} />{' '}
+          </span>
         </div>
         <div>
           <strong>{state.relationships.filter((x) => x.closedOn).length}</strong>
-          <span>Closed</span>
+          <span>
+            {' '}
+            <Copy text={'Closed'} />{' '}
+          </span>
         </div>
       </div>
       <div className="v4-actions">
         <button className="v4-secondary" onClick={() => setForm('agreement')}>
-          New wage agreement
+          {' '}
+          <Copy text={'New wage agreement'} />{' '}
         </button>
         <button className="v4-secondary" onClick={() => setSelected('')}>
-          All relationships
+          {' '}
+          <Copy text={'All relationships'} />{' '}
         </button>
       </div>
       {form === 'invite' && (
-        <FormBox title="Connect with a worker or employer" onClose={() => setForm(null)}>
+        <FormBox title={ui('Connect with a worker or employer')} onClose={() => setForm(null)}>
           <form
             onSubmit={async (e) => {
               e.preventDefault()
               const f = new FormData(e.currentTarget),
                 code = crypto.randomUUID().replaceAll('-', '')
-              if (
-                await submit('invite.create', { role: f.get('role'), label: f.get('label'), code })
-              ) {
+              const result = await submit('invite.create', {
+                role: f.get('role'),
+                label: f.get('label'),
+                code,
+              })
+              if (result) {
                 setForm(null)
-                setNotice('Invitation created. Share only with the intended person.')
+                setNotice('')
               }
             }}
           >
             <label>
-              My role
+              {' '}
+              <Copy text={'My role'} />{' '}
               <select name="role">
-                <option value="worker">I am the worker</option>
-                <option value="employer">I am the employer</option>
+                <option value="worker">
+                  {' '}
+                  <Copy text={'I am the worker'} />{' '}
+                </option>
+                <option value="employer">
+                  {' '}
+                  <Copy text={'I am the employer'} />{' '}
+                </option>
               </select>
             </label>
             <label>
-              Work description
+              {' '}
+              <Copy text={'Work description'} />{' '}
               <input
                 name="label"
                 placeholder="Cleaning, driving, gardening…"
@@ -313,16 +360,20 @@ export function People(
       )}
       {form === 'agreement' && <AgreementForm {...props} onClose={() => setForm(null)} />}
       <div className="v4-card">
-        <h3>Accept an invitation</h3>
+        <h3>
+          {' '}
+          <Copy text={'Accept an invitation'} />{' '}
+        </h3>
         <label>
-          Invitation code
+          {' '}
+          <Copy text={'Invitation code'} />{' '}
           <input
             value={code}
             onChange={(e) => {
               setCode(e.target.value)
               setInfo(null)
             }}
-            placeholder="Paste code"
+            placeholder={ui('Paste code')}
           />
         </label>
         <button
@@ -339,7 +390,8 @@ export function People(
             } else await handleInvite()
           }}
         >
-          Review invitation
+          {' '}
+          <Copy text={'Review invitation'} />{' '}
         </button>
         {info && (
           <div className="v4-warning">
@@ -351,21 +403,26 @@ export function People(
               className="v4-primary"
               disabled={busy}
               onClick={async () => {
-                if (await submit('invite.accept', { code })) {
+                const result = await submit('invite.accept', { code })
+                if (result) {
                   setCode('')
                   setInfo(null)
-                  setNotice('Relationship connected.')
+                  setNotice('')
                 }
               }}
             >
-              Accept connection
+              {' '}
+              <Copy text={'Accept connection'} />{' '}
             </button>
           </div>
         )}
       </div>
       {state.invites.length > 0 && (
         <div className="v4-card">
-          <h3>My invitation codes</h3>
+          <h3>
+            {' '}
+            <Copy text={'My invitation codes'} />{' '}
+          </h3>
           {state.invites.map((i) => (
             <div className="v4-invite" key={i.code}>
               <b>{i.label}</b>
@@ -391,7 +448,7 @@ export function People(
                         }
                       }}
                     >
-                      <Copy size={16} /> Copy
+                      <CopyIcon size={16} /> <Copy text={'Copy'} />{' '}
                     </button>
                     <button
                       className="v4-secondary"
@@ -415,7 +472,8 @@ export function People(
                       disabled={busy}
                       onClick={() => submit('invite.revoke', { code: i.code })}
                     >
-                      Revoke
+                      {' '}
+                      <Copy text={'Revoke'} />{' '}
                     </button>
                   </div>
                 </>
@@ -426,46 +484,63 @@ export function People(
       )}
       {notice && (
         <p className="v4-note" role="status">
-          {notice}
+          <Copy text={notice} />
         </p>
       )}
-      <h2 className="v4-section-heading">Relationships</h2>
+      <h2 className="v4-section-heading">
+        {' '}
+        <Copy text={'Relationships'} />{' '}
+      </h2>
       {acts.length ? (
         acts.map((r) => (
           <div className="v4-card" key={r.id}>
             <RelationCard r={r} state={state} actor={actor} onClick={() => setSelected(r.id)} />
+            <VoiceAliases actor={actor} demo={demo} relationship={r.id} />
             <div className="v4-row">
-              <span>Confirmed balance</span>
+              <span>
+                {' '}
+                <Copy text={'Confirmed balance'} />{' '}
+              </span>
               <b>{rupees(totals(state, [r.id]).balance)}</b>
             </div>
             <div className="v4-actions">
               <button className="v4-secondary" onClick={() => openLedger(r.id)}>
-                View ledger
+                {' '}
+                <Copy text={'View ledger'} />{' '}
               </button>
               {!r.closedOn && (
                 <button className="v4-inline" onClick={() => setClose(r.id)}>
-                  Close relationship
+                  {' '}
+                  <Copy text={'Close relationship'} />{' '}
                 </button>
               )}
             </div>
             {close === r.id && (
               <div className="v4-warning">
                 <p>
-                  Close future employment? Historical records and outstanding settlement remain
-                  available. Future shifts will be cancelled.
+                  {' '}
+                  <Copy
+                    text={
+                      'Close future employment? Historical records and outstanding settlement remain available. Future shifts will be cancelled.'
+                    }
+                  />{' '}
                 </p>
                 <div className="v4-actions">
                   <button
                     className="v4-primary"
                     disabled={busy}
                     onClick={async () => {
-                      if (await submit('relationship.close', { relationshipId: r.id })) setClose('')
+                      const result = await submit('relationship.close', { relationshipId: r.id })
+                      setNotice('')
+                      if (result) setClose('')
                     }}
                   >
-                    Confirm closure
+                    {' '}
+                    <Copy text={'Confirm closure'} />{' '}
                   </button>
                   <button className="v4-secondary" onClick={() => setClose('')}>
-                    Keep
+                    {' '}
+                    <Copy text={'Keep'} />{' '}
                   </button>
                 </div>
               </div>
@@ -474,15 +549,21 @@ export function People(
         ))
       ) : (
         <Empty
-          title="Connect your first person"
-          description="Create an invitation or accept a code to start a shared relationship."
+          title={ui('Connect your first person')}
+          description={ui('Create an invitation or accept a code to start a shared relationship.')}
         />
       )}
-      <h2 className="v4-section-heading">Wage agreement history</h2>
+      <h2 className="v4-section-heading">
+        {' '}
+        <Copy text={'Wage agreement history'} />{' '}
+      </h2>
       {agreements.length ? (
         agreements.map((a) => <AgreementCard key={a.id} agreement={a} {...props} />)
       ) : (
-        <Empty title="No agreement yet" description="Propose agreed wages and payment frequency." />
+        <Empty
+          title={ui('No agreement yet')}
+          description={ui('Propose agreed wages and payment frequency.')}
+        />
       )}
     </>
   )

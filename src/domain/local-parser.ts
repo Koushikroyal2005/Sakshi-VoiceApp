@@ -1,5 +1,6 @@
 import { type Intent, validateIntent } from '../../shared/contracts'
 import { employers, today, dateAgo } from './calendar'
+import { resolveVoiceDate, withoutVoiceDates } from './voice-date'
 
 const aliases: Record<string, string[]> = {
   'Sharma ji': ['sharma', 'శర్మ', 'शर्मा'],
@@ -163,9 +164,11 @@ export function parse(text: string, names = employers, last = ''): Intent | null
     )
   )
     return null
-  const amount = writing ? extractAmount(s) : 0
+  const amount = writing ? extractAmount(withoutVoiceDates(s)) : 0
   if (amount === null || (writing && amount <= 0)) return null
-  const date = /yesterday|నిన్న|ninna|कल|\bkal\b/.test(s) ? dateAgo(1) : today()
+  const resolved = resolveVoiceDate(s, today())
+  if (writing && (resolved.ambiguous || resolved.date > today())) return null
+  const date = resolved.date
   const work = classifyWork(s) || 'General work'
   return validateIntent(
     {

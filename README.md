@@ -2,6 +2,27 @@
 
 **Your work. Your record.** A mobile-first, local-first PWA for domestic workers, drivers, watchmen and daily-wage workers in India. Speak in Telugu, Hindi or Indian English (including common code-mixed phrases); confirm the proposed record, then share it.
 
+## Round 2 product and reliability improvements
+
+- First-time entry starts with language selection and a private notebook, with practice/shared records as an explicit alternative. The chosen home survives reload. Existing shared sessions and invitation links keep their routes.
+- Shared and personal balances explain earnings minus payments. Shared calculations explicitly exclude unacknowledged records and warn when combining relationships; optional audio uses the same calculation.
+- Contextual draft corrections support amounts, dates, connected people and work/payment type, with changed values shown before fresh approval. Spoken follow-up is opt-in and can be stopped.
+- Manual submissions display delivery receipts; queued invitation actions do not claim a completed connection. Work readback does not compare an unspecified quantity to one daily/hourly/task rate.
+- Core account, People, record-entry and review copy has Telugu and Hindi translations. User-written names/descriptions and historical event text remain as entered. Fluent-speaker validation remains necessary.
+- Production updates wait for open tabs to close rather than replacing their service worker mid-task. Browser verification includes the production offline shell on port 5184.
+- Home, Records and People are the primary navigation. Calendar, leave and requests remain in the account menu. Home also shows requests needing review.
+- Start a private personal notebook from Home without an employer or signup. It uses the existing separate personal database; sharing never automatically imports those notes into shared accounts. Language carries across the transition. Both notebooks accept typed requests.
+- Shared voice shows person, amount, date and description as review fields. Change any field, review the new proposal and then save. Save and spoken approval are suspended while editing. A correction requires a fresh exact approval.
+- Hindi `kal` uses completed/planned context; ambiguous dates prompt a question with date buttons and a picker. Explicit ISO dates are supported without confusing date digits for money. Personal parsing and guided drafts reject ambiguous/future financial dates too.
+- Add your own speaking names under People → a relationship → Names you use when speaking. Aliases are account- and mode-scoped on this browser. Ambiguous aliases ask for clarification; they cannot grant access to another relationship.
+- Delivery distinguishes practice, shared server acceptance and local outbox retention. A lost response is an unknown outcome: sync reuses the same ID. Acknowledgement remains separate. Sign out clears the account view while preserving that account's queued records for later sync.
+- Refresh cannot block a new save or overwrite a newer mutation. Disposed React generations cannot publish results; hidden tabs stop polling and resume on return.
+- Larger review text, touch targets, focus states and native-language primary voice/status messages. Desktop task/support columns use a 1.618:1 proportion; mobile uses one column sized for its content.
+
+Run `npm test`, `npm run eval`, and `npm run build`. Browser checks: `npx playwright install chromium` then `npm run test:browser`. Browser tests use ports 5183/8793 and an in-memory database, plus production preview port 5184, separate from your usual app data. GitHub Actions runs these checks on pushes and pull requests.
+
+Automated checks do not establish real microphone accuracy or native-speaker translation quality. See [evaluation and field testing](docs/evaluation.md). The participant clarified that Round 2 permits extending the Round 1 idea or building a new one; Sakshi continues the existing idea. Verify the remaining submission format and rubric from the participant dashboard.
+
 ## V5 — voice reliability and production-oriented design
 V5 retains V4 shared relationships and strengthens permission/cancellation ownership, exact expiring approvals, deterministic name and payment-direction checks, guided clarification, optional text input, actual statement navigation, real audio-state UI, write-ahead offline replay, provider quotas and metadata-only observations. See [V5 review and architecture](docs/v5-architecture-review.md).
 
@@ -11,9 +32,9 @@ Worker and employer both report work or payment, acknowledge the exact other-par
 
 **Judge path (no keys, no signup):**
 1. Practice as Lakshmi → Log work → Confirm; claim is pending, not an agreed balance.
-2. Switch to Sharma ji → Inbox → Acknowledge ₹500. 
+2. Switch to Sharma ji → Account menu → Requests to review → agree to the ₹500 work record.
 3. Sharma ji → Today → Record payment → Confirm ₹200.
-4. Switch to Lakshmi → Inbox → Acknowledge ₹200.
+4. Switch to Lakshmi → Account menu → Requests to review → confirm receiving ₹200.
 5. Ledger → Sharma ji: **₹300**. Open Statement.
 6. Today → Leave all → Confirm. Calendar → Leave shows three independent requests. Switch to each employer and approve, decline or propose other dates.
 

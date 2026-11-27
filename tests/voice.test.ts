@@ -105,6 +105,21 @@ function harness() {
   )
   return { repo, ctrl, capture, speech, observations }
 }
+test('quiet personal mode keeps review visible and only speaks when explicitly requested', async () => {
+  const { ctrl, speech, capture } = harness()
+  await ctrl.initialize()
+  ctrl.setHandsFree(false)
+  await ctrl.example('Sharma ji cleaning 500', 'en-IN')
+  assert.equal(ctrl.getSnapshot().stage, 'confirm')
+  assert.equal(speech.calls.length, 0)
+  assert.equal(capture.starts, 0)
+  await ctrl.speak('Read this record', 'en-IN')
+  assert.equal(speech.calls.at(-1), 'Read this record')
+  await ctrl.confirm()
+  assert.equal(ctrl.getSnapshot().stage, 'saved')
+  assert.equal(speech.calls.length, 1)
+  ctrl.dispose()
+})
 test('end-to-end actual controller, voice Avunu, tap Confirm, query and statement', async () => {
   const { repo, ctrl, capture, speech, observations } = harness()
   await ctrl.initialize()

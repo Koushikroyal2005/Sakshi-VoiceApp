@@ -1,4 +1,5 @@
 import { ReceiptProof } from './ReceiptProof'
+import { useEffect, useState } from 'react'
 import { missing, tr } from '../conversation/engine'
 import {
   Mic,
@@ -103,8 +104,15 @@ export function SpeakScreen({
   } = state
   const pending = state.pending?.intent
   const t = ui[lang]
+  const [typed, setTyped] = useState('')
   const l = (en: string, te: string, hi: string) => tr(lang, en, te, hi)
   const demoReply = (text: string) => controller.example(text, lang, true)
+  useEffect(() => {
+    if (['confirm', 'clarify', 'saved'].includes(stage))
+      document
+        .querySelector('.shell .result')
+        ?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [stage, pending])
   return (
     <>
       <div className="languages" aria-label="Language">
@@ -114,30 +122,14 @@ export function SpeakScreen({
             aria-pressed={lang === l}
             className={lang === l ? 'active' : ''}
             disabled={stage === 'committing'}
-            onClick={() => controller.setLanguage(l)}
+            onClick={() => {
+              localStorage.setItem('sakshi-v4-lang', l)
+              controller.setLanguage(l)
+            }}
           >
             {['తెలుగు', 'हिन्दी', 'English'][i]}
           </button>
         ))}
-      </div>
-      <div className="summary">
-        <div>
-          <div className="eyebrow">
-            <span className="tiny-dot" /> {l('YOUR TOTAL PENDING', 'మీ మొత్తం బాకీ', 'कुल बाकी')}
-          </div>
-          <div className="total">{money(balance(rows))}</div>
-          <div className="summary-sub">
-            {names.filter((n) => balance(forEmployer(rows, n)) > 0).length}{' '}
-            {l('employers', 'యజమానులు', 'नियोक्ता')}
-          </div>
-        </div>
-        <button
-          className="summary-arrow"
-          aria-label="Open ledger"
-          onClick={() => navigate('Ledger')}
-        >
-          <ArrowUpRight size={25} />
-        </button>
       </div>
       <section className="voice">
         <div className="voice-kicker">
@@ -203,11 +195,18 @@ export function SpeakScreen({
         <div className="hands-free">
           <button
             aria-pressed={state.handsFree}
-            onClick={() => controller.setHandsFree(!state.handsFree)}
+            onClick={() => {
+              localStorage.setItem('sakshi-personal-follow-up', state.handsFree ? 'off' : 'on')
+              controller.setHandsFree(!state.handsFree)
+            }}
           >
             {state.handsFree ? '●' : '○'}{' '}
-            {l('Auto follow-up', 'స్వయంగా మళ్ళీ వినడం', 'अपने आप दोबारा सुनना')}{' '}
-            {state.handsFree ? 'ON' : 'OFF'}
+            {l(
+              'Spoken readback and follow-up',
+              'వివరాలు వినిపించి మళ్లీ వినడం',
+              'आवाज़ में विवरण और अगला सवाल',
+            )}{' '}
+            {state.handsFree ? l('On', 'ఆన్', 'चालू') : l('Off', 'ఆఫ్', 'बंद')}
           </button>
           {(busy || speaking || pending || state.draft) && (
             <button onClick={() => controller.reset()}>{l('Cancel', 'రద్దు', 'रद्द करें')}</button>
@@ -224,6 +223,31 @@ export function SpeakScreen({
           </button>
         )}
       </section>
+      <form
+        className="personal-text-entry"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!typed.trim() || busy || !ready) return
+          void controller.example(typed.trim(), lang, true)
+          setTyped('')
+        }}
+      >
+        <label htmlFor="personal-text">
+          {l('Type a record or question', 'రికార్డు లేదా ప్రశ్న టైప్ చేయండి', 'रिकॉर्ड या सवाल टाइप करें')}
+        </label>
+        <input
+          id="personal-text"
+          value={typed}
+          maxLength={500}
+          onChange={(e) => setTyped(e.target.value)}
+          placeholder={l(
+            'Worked for Sharma ji 500 rupees today',
+            'Ivala Sharma gari pani 500',
+            'Sharma ji aaj kaam 500',
+          )}
+        />
+        <button disabled={busy || !ready || !typed.trim()}>{l('Review', 'చూడండి', 'जाँचें')}</button>
+      </form>
       {state.draft && ['clarify', 'listening', 'requesting', 'processing'].includes(stage) && (
         <section className="result clarify" aria-live="polite">
           <div className="result-top">
@@ -382,6 +406,90 @@ export function SpeakScreen({
           </span>
         </div>
       )}
+      <div className="summary">
+        <div>
+          <div className="eyebrow">
+            <span className="tiny-dot" />{' '}
+            {l('ACCORDING TO YOUR RECORDS', 'మీ రికార్డుల ప్రకారం', 'आपके रिकॉर्ड के अनुसार')}
+          </div>
+          <div className="total">{rows.length ? money(balance(rows)) : '—'}</div>
+          <div className="summary-sub">
+            {rows.length ? (
+              <>
+                {names.filter((n) => balance(forEmployer(rows, n)) > 0).length}{' '}
+                {l('employers', 'యజమానులు', 'नियोक्ता')}
+              </>
+            ) : (
+              l('No records yet', 'ఇంకా రికార్డులు లేవు', 'अभी रिकॉर्ड नहीं हैं')
+            )}
+          </div>
+        </div>
+        <button
+          className="summary-arrow"
+          aria-label="Open ledger"
+          onClick={() => navigate('Ledger')}
+        >
+          <ArrowUpRight size={25} />
+        </button>
+      </div>
+      <details className="v6-balance-explanation">
+        <summary>{l('Explain this balance', 'ఈ నిల్వ వివరించండి', 'इस शेष का हिसाब देखें')}</summary>
+        {rows.length === 0 ? (
+          <p>
+            {l(
+              'No records yet. Add your first work or payment.',
+              'ఇంకా రికార్డులు లేవు. మొదటి పని లేదా చెల్లింపు నమోదు చేయండి.',
+              'अभी रिकॉर्ड नहीं हैं। पहला काम या भुगतान जोड़ें।',
+            )}
+          </p>
+        ) : (
+          <>
+            <p>
+              {l('Work recorded', 'నమోదైన సంపాదన', 'दर्ज कमाई')}:{' '}
+              {money(rows.reduce((n, r) => n + Math.round(r.agreed * 100), 0) / 100)}
+            </p>
+            <p>
+              {l('Payments recorded', 'నమోదైన చెల్లింపులు', 'दर्ज भुगतान')}:{' '}
+              {money(rows.reduce((n, r) => n + Math.round(r.paid * 100), 0) / 100)}
+            </p>
+            <p>
+              {l('Earnings minus payments', 'సంపాదన నుంచి చెల్లింపులు తీసివేస్తే', 'कमाई में से भुगतान घटाकर')}:{' '}
+              {money(balance(rows))}
+            </p>
+            <p>
+              {l(
+                'Private records, not acknowledged by another person. Negative amounts mean credit or advance. Check each person separately before settling.',
+                'ఇవి వ్యక్తిగత రికార్డులు; అవతలి వ్యక్తి అంగీకరించలేదు. మైనస్ మొత్తం క్రెడిట్ లేదా ముందస్తు. చెల్లించే ముందు ప్రతి వ్యక్తి లెక్క చూడండి.',
+                'ये निजी रिकॉर्ड हैं; दूसरे व्यक्ति ने स्वीकार नहीं किए हैं। ऋणात्मक रकम क्रेडिट या अग्रिम है। भुगतान से पहले हर व्यक्ति का हिसाब अलग देखें।',
+              )}
+            </p>
+            <button
+              className="secondary"
+              disabled={busy}
+              onClick={() =>
+                void controller.speak(
+                  l('According to your records', 'మీ రికార్డుల ప్రకారం', 'आपके रिकॉर्ड के अनुसार') +
+                    '. ' +
+                    l('Work recorded', 'నమోదైన సంపాదన', 'दर्ज कमाई') +
+                    ': ' +
+                    money(rows.reduce((n, r) => n + Math.round(r.agreed * 100), 0) / 100) +
+                    '. ' +
+                    l('Payments recorded', 'నమోదైన చెల్లింపులు', 'दर्ज भुगतान') +
+                    ': ' +
+                    money(rows.reduce((n, r) => n + Math.round(r.paid * 100), 0) / 100) +
+                    '. ' +
+                    l('Remaining', 'మిగిలిన మొత్తం', 'बाकी') +
+                    ': ' +
+                    money(balance(rows)),
+                  lang,
+                )
+              }
+            >
+              {l('Hear this calculation', 'ఈ లెక్క వినండి', 'यह हिसाब सुनें')}
+            </button>
+          </>
+        )}
+      </details>
       {scope === 'demo' && (
         <section className="examples">
           <div className="section-title">

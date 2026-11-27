@@ -11,6 +11,9 @@ try {
 }
 const store = new SqliteEmploymentStore(process.env.SAKSHI_DB_PATH || 'data/sakshi.sqlite')
 const app = createApp(providers, undefined, store)
-app.listen(8787, '127.0.0.1', () =>
-  console.log('Sakshi API: ' + (providers ? 'Live Voice' : 'Zero-Key Demo Mode') + ' on port 8787'),
+const port = Number(process.env.SAKSHI_API_PORT || 8787)
+app.listen(port, '127.0.0.1', () =>
+  console.log(
+    'Sakshi API: ' + (providers ? 'Live Voice' : 'Zero-Key Demo Mode') + ' on port ' + port,
+  ),
 )

@@ -1,5 +1,76 @@
 # Evaluation & judge checklist
 
+## Product follow-up: automated and observed checks
+
+Latest local verification: 81 regression tests, 15 deterministic transcript fixtures
+and 8 Chromium journeys passed. Browser journeys include fresh private entry with
+language persistence, contextual corrections, narrow-screen Hindi invitations,
+offline invitation acceptance with accurate receipt reconciliation, and production
+service-worker reload without network access. The offline check caught and fixed
+`Vary` matching on immutable precached assets. Updates wait for open tabs to close.
+
+Visual inspection moved the personal microphone above balances and typed entry so
+it is visible on the first phone viewport. Empty notebooks use a dash and an explicit
+empty state. Spoken readback/follow-up is opt-in in the app; explicit playback remains
+available. Before/after correction details require new approval. These are engineering
+and browser observations, not participant findings or physical-device certification.
+
+`npm test` includes real React hook tests under Strict Mode with controlled promises:
+old reads cannot replace a new save, refresh does not block submission, account
+changes clear the previous projection, hidden tabs skip refresh, corrected voice
+proposals submit only once, and obsolete actor recordings cannot open a proposal.
+
+`npm run test:browser` runs Chromium against isolated ports and in-memory SQLite.
+The journeys cover mobile field editing with Save disabled during edits, exact
+counterparty acknowledgement, date clarification, offline voice guidance, language
+handoff to the personal notebook, and two actual authenticated accounts. In the
+shared test the server commits but its response is deliberately lost: the outbox
+replays the same command once, then both parties acknowledge work/payment and the
+balance is exactly ₹300. Browser speech is not used as evidence of acoustic quality.
+The mobile home and review screenshots are saved under ignored `test-results/`.
+
+## Short field study before submission
+
+The participant clarified that Round 2 allows extending the Round 1 idea or choosing
+a new one. Continue Sakshi; verify the dashboard's submission format and criteria.
+
+Before task testing, show Home, Review and Records briefly (about five seconds each),
+then hide them. Ask what action was available, what the amount meant and whether
+the other person had agreed. This tests comprehension and recall, not eye movement.
+Observe first taps without coaching; repeat with Telugu/Hindi, large text, grayscale
+and bright outdoor viewing. Check keyboard focus and screen-reader labels separately.
+Document actual observations rather than assuming that a layout proportion predicts
+where everyone's eyes will move.
+
+Recruit willing participants who resemble the intended first users; start with one
+language and one wage arrangement. Explain the prototype and use fictional names
+and amounts. Let each person attempt these tasks without teaching the interface:
+
+1. Record ₹500 earned from one person yesterday.
+2. Change the amount to ₹600 before saving.
+3. Record ₹200 received and find the remaining amount.
+4. Explain whether the other person has acknowledged each record.
+5. Recover from a denied microphone permission or lost connection.
+
+Record task completion without help, mistakes in person/amount/date/direction,
+correction success, assistance needed and whether participants understand the
+status. Measure speech and total task latency on the actual device rather than
+using text-fixture durations. Ask how they are paid (day/task/hour/month), what
+they currently record, who controls the phone, and whether requesting an employer
+acknowledgement is comfortable. Keep monthly attendance separate from salary.
+
+These sessions have not been performed by the coding agent. Do not describe
+automated tests or fictional personas as real-user validation.
+
+## Three-minute demonstration
+
+Introduce the worker's recordkeeping problem; record one natural spoken sentence;
+correct an amount; review exact fields; show the other authenticated account
+acknowledging; record a partial payment and explain the balance. Demonstrate one
+safe recovery. Identify practice data, report measured results and disclose the
+remaining device checks. Confirm the Round 2 submission format and judging criteria
+before treating this demonstration as competition-ready.
+
 The automated suites and transcript fixtures do not use API keys or real microphone audio. They exercise production controller/domain/repository code with test doubles and a fake IndexedDB implementation. Provider request/response tests inspect real adapter request construction using fake fetch responses.
 
 | Check | Command / method |

@@ -34,15 +34,25 @@ export function LedgerScreen({
   return (
     <>
       <div className="page-title">
-        <div className="eyebrow">YOUR RECORDS</div>
+        <div className="eyebrow">{l('YOUR RECORDS', 'మీ రికార్డులు', 'आपके रिकॉर्ड')}</div>
         <h1>{l('Wage ledger', 'వేతన లెక్కలు', 'मजदूरी बही')}</h1>
-        <p>Every workday and payment, in one place.</p>
+        <p>
+          {l(
+            'Every workday and payment, in one place.',
+            'ప్రతి పని, చెల్లింపు ఒకేచోట.',
+            'हर काम और भुगतान, एक जगह।',
+          )}
+        </p>
       </div>
       <div className="summary">
         <div>
-          <div className="eyebrow">TOTAL PENDING</div>
-          <div className="total">{money(balance(rows))}</div>
-          <div className="summary-sub">{rows.length} recorded transactions</div>
+          <div className="eyebrow">
+            {l('ACCORDING TO YOUR RECORDS', 'మీ రికార్డుల ప్రకారం', 'आपके रिकॉर्ड के अनुसार')}
+          </div>
+          <div className="total">{rows.length ? money(balance(rows)) : '—'}</div>
+          <div className="summary-sub">
+            {l(`${rows.length} records`, `${rows.length} రికార్డులు`, `${rows.length} रिकॉर्ड`)}
+          </div>
         </div>
         <BookOpen size={32} />
       </div>
@@ -53,9 +63,9 @@ export function LedgerScreen({
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         >
-          <option value="all">All dates</option>
-          <option value="7">Last 7 days</option>
-          <option value="30">Last 30 days</option>
+          <option value="all">{l('All dates', 'అన్ని తేదీలు', 'सभी तारीखें')}</option>
+          <option value="7">{l('Last 7 days', 'గత 7 రోజులు', 'पिछले 7 दिन')}</option>
+          <option value="30">{l('Last 30 days', 'గత 30 రోజులు', 'पिछले 30 दिन')}</option>
         </select>
       </div>
       {!names.length && (
@@ -80,11 +90,20 @@ export function LedgerScreen({
               <div className={'avatar a' + i}>{name.replace('Mrs. ', '')[0]}</div>
               <div className="employer-name">
                 <b>{name}</b>
-                <small>{rs.filter((r) => r.type === 'WORK_LOGGED').length} work entries</small>
+                <small>
+                  {rs.filter((r) => r.type === 'WORK_LOGGED').length}{' '}
+                  {l('work entries', 'పని రికార్డులు', 'काम के रिकॉर्ड')}
+                </small>
               </div>
               <div className="amount">
                 <b>{money(b)}</b>
-                <small>{b > 0 ? 'Pending' : b === 0 ? 'Settled' : 'Credit'}</small>
+                <small>
+                  {b > 0
+                    ? l('Remaining', 'బాకీ', 'बाकी')
+                    : b === 0
+                      ? l('Settled', 'లెక్క పూర్తి', 'हिसाब पूरा')
+                      : l('Credit / advance', 'క్రెడిట్ / ముందస్తు', 'क्रेडिट / अग्रिम')}
+                </small>
               </div>
               <ChevronDown size={19} className={expanded === name ? 'flipped' : ''} />
             </button>
@@ -105,7 +124,13 @@ export function LedgerScreen({
                       <div className="history-info">
                         <b>{r.work}</b>
                         {reversed.has(r.id) && (
-                          <small className="reversed">Reversed · original kept</small>
+                          <small className="reversed">
+                            {l(
+                              'Reversed · original kept',
+                              'రద్దయింది · అసలు రికార్డు ఉంది',
+                              'उलटा गया · मूल सुरक्षित',
+                            )}
+                          </small>
                         )}
                         <small>
                           {dateLabel(r.date)} ·{' '}
@@ -117,7 +142,8 @@ export function LedgerScreen({
                         </small>
                         {r.shared && (
                           <small className="shared">
-                            <Check size={13} /> WhatsApp opened
+                            <Check size={13} />{' '}
+                            {l('WhatsApp opened', 'WhatsApp తెరిచారు', 'WhatsApp खोला गया')}
                           </small>
                         )}
                       </div>
@@ -177,7 +203,7 @@ export function LedgerScreen({
                     </div>
                   ))}
                 <button className="secondary full" onClick={() => openStatement(name)}>
-                  View statement <ChevronRight size={18} />
+                  {l('View statement', 'స్టేట్‌మెంట్ చూడండి', 'विवरण देखें')} <ChevronRight size={18} />
                 </button>
               </div>
             )}

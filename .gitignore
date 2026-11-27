@@ -9,3 +9,5 @@ dist/
 *.sqlite-shm
 
 /hosted/generated-assets.ts
+/test-results/
+/playwright-report/

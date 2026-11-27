@@ -1032,3 +1032,32 @@ td:nth-child(n + 3) {
 .backup-panel button {
   margin: 8px 0;
 }
+.personal-text-entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px;
+  background: #fff;
+  border-radius: 16px;
+  margin: 16px 0;
+}
+.personal-text-entry label {
+  width: 100%;
+  font-size: 16px;
+}
+.personal-text-entry input {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 12px;
+  font-size: 16px;
+  border: 1px solid #839889;
+  border-radius: 8px;
+}
+.personal-text-entry button {
+  min-height: 52px;
+  padding: 12px 16px;
+  background: #175640;
+  color: white;
+  border-radius: 8px;
+}

@@ -7,6 +7,7 @@ import {
   normalize,
 } from '../domain/local-parser'
 import { today, dateAgo, type Entry } from '../ledger'
+import { resolveVoiceDate, withoutVoiceDates } from '../domain/voice-date'
 
 export type Draft = Readonly<{
   kind: 'log_work' | 'log_payment'
@@ -18,21 +19,25 @@ export type Draft = Readonly<{
 export type Slot = 'employer' | 'work' | 'amount'
 export const tr = (l: Lang, en: string, te: string, hi: string) =>
   l === 'te-IN' ? te : l === 'hi-IN' ? hi : en
-const blocked = (s: string) =>
-  /tomorrow|next week|రేపు|repu|अगले|negative|(?:^|\s)-\d|not paid|didn.t pay|नहीं दिए|नहीं दिया|ivvaledu|nahi diye/.test(
-    s,
+const blocked = (s: string) => {
+  const resolved = resolveVoiceDate(s, today())
+  return (
+    resolved.ambiguous ||
+    resolved.date > today() ||
+    /tomorrow|next week|రేపు|repu|अगले|negative|(?:^|\s)-\d|not paid|didn.t pay|नहीं दिए|नहीं दिया|ivvaledu|nahi diye/.test(
+      s,
+    )
   )
+}
 const cancel = (s: string) =>
   /^(cancel|stop|no|retry|kaadu|kadu|కాదు|రద్దు|नहीं|नही|रद्द|nahi|nahin)[.!?।,\s]*$/.test(s)
 export const isCancellation = (text: string) => cancel(normalize(text.trim()))
 const dateFrom = (s: string) =>
-  /yesterday|నిన్న|ninna|कल|\bkal\b/.test(s)
-    ? dateAgo(1)
-    : /today|ivala|ఇవాళ|ఈరోజు|aaj|आज/.test(s)
-      ? today()
-      : ''
+  /\d{4}-\d{2}-\d{2}|yesterday|నిన్న|ninna|कल|\bkal\b|today|ivala|ఇవాళ|ఈరోజు|aaj|आज/.test(s)
+    ? resolveVoiceDate(s, today()).date
+    : ''
 function amount(s: string) {
-  const n = extractAmount(s)
+  const n = extractAmount(withoutVoiceDates(s))
   return n !== null && n > 0 && isAmount(n) ? n : null
 }
 export function missing(d: Draft): Slot | null {

@@ -13,6 +13,8 @@ import { PdfStatementExporter } from './domain/export'
 import { WhatsAppShareAdapter } from './domain/share'
 import './style.css'
 import { SharedEmploymentApp } from './employment/App'
+import { Welcome } from './employment/Welcome'
+import { UiLanguage } from './employment/locale'
 type Tab = 'Speak' | 'Ledger' | 'Statement'
 const exporter = new PdfStatementExporter()
 const sharing = new WhatsAppShareAdapter()
@@ -44,6 +46,11 @@ function Workbench({
   const [tab, setTab] = useState<Tab>('Speak'),
     [selected, setSelected] = useState(scope === 'demo' ? employers[0] : '')
   const names = controller.names
+  useEffect(() => {
+    const saved = localStorage.getItem('sakshi-v4-lang')
+    if (saved === 'en-IN' || saved === 'te-IN' || saved === 'hi-IN') controller.setLanguage(saved)
+    controller.setHandsFree(localStorage.getItem('sakshi-personal-follow-up') === 'on')
+  }, [controller])
   const l = (en: string, te: string, hi: string) => tr(state.lang, en, te, hi)
   useEffect(() => {
     if (!selected && names.length) setSelected(names[0])
@@ -95,163 +102,202 @@ function Workbench({
     }
   }
   return (
-    <div className="shell max-w-[430px] mx-auto">
-      <header>
-        <div className="brand">
-          <div className="brandmark">
-            <ShieldCheck size={25} />
-          </div>
-          <div>
-            <div className="wordmark">
-              sakshi<span>.</span>
+    <UiLanguage.Provider value={state.lang}>
+      <div className="shell max-w-[430px] mx-auto" lang={state.lang}>
+        <header>
+          <div className="brand">
+            <div className="brandmark">
+              <ShieldCheck size={25} />
             </div>
-            <small>VOICE WAGE LEDGER · V3</small>
+            <div>
+              <div className="wordmark">
+                sakshi<span>.</span>
+              </div>
+              <small>PERSONAL NOTEBOOK</small>
+            </div>
           </div>
-        </div>
-        <div className={'mode ' + (mode === 'live' ? 'live' : '')}>
-          <span />
-          {mode === 'live' ? 'Live Voice' : 'Zero-Key Demo Mode'}
-        </div>
-      </header>
-      <main>
-        <div className="workspace-switch" aria-label="Ledger workspace">
-          <button
-            className={scope === 'demo' ? 'active' : ''}
-            disabled={state.busy || stage === 'committing'}
-            onClick={() => {
-              if (scope !== 'demo') {
-                controller.reset()
-                switchScope('demo')
-              }
-            }}
-          >
-            {' '}
-            {l('Practice', 'ప్రాక్టీస్', 'अभ्यास')} <small>Demo</small>
-          </button>
-          <button
-            className={scope === 'personal' ? 'active' : ''}
-            disabled={state.busy || stage === 'committing'}
-            onClick={() => {
-              if (scope !== 'personal') {
-                controller.reset()
-                switchScope('personal')
-              }
-            }}
-          >
-            {l('My records', 'నా రికార్డులు', 'मेरे रिकॉर्ड')}
-          </button>
-        </div>
-        <p className="workspace-note">
-          {scope === 'demo'
-            ? l(
-                'Sample data · separate from your own wages',
-                'నమూనా డేటా · మీ రికార్డులకు వేరు',
-                'नमूना डेटा · आपके रिकॉर्ड से अलग',
-              )
-            : l(
-                'Personal ledger · stored only on this device',
-                'మీ రికార్డులు · ఈ పరికరంలో మాత్రమే',
-                'निजी बही · केवल इस डिवाइस पर',
-              )}
-        </p>
-        {tab === 'Speak' && (
-          <SpeakScreen
-            scope={scope}
-            state={state}
-            controller={controller}
-            names={names}
-            navigate={navigate}
-            openStatement={openStatement}
-            shareEntry={shareEntry}
-          />
-        )}
-        {tab === 'Ledger' && (
-          <LedgerScreen
-            lang={state.lang}
-            reverseEntry={(id) => controller.reverse(id)}
-            rows={rows}
-            names={names}
-            openStatement={openStatement}
-            shareEntry={shareEntry}
-          />
-        )}
-        {tab === 'Statement' && (
-          <StatementScreen
-            demo={scope === 'demo'}
-            lang={state.lang}
-            rows={rows}
-            names={[...new Set([...names, selected].filter(Boolean))]}
-            selected={selected}
-            setSelected={setSelected}
-            share={share}
-            exporter={exporter}
-          />
-        )}
-        {tab === 'Ledger' && scope === 'personal' && (
-          <BackupPanel rows={rows} restore={(entries) => controller.restore(entries)} />
-        )}
-        {notice && (
-          <div className="notice" role="status">
-            <span>{notice}</span>
-            <button aria-label="Dismiss notice" onClick={() => controller.setNotice('')}>
-              ×
+          <div className={'mode ' + (mode === 'live' ? 'live' : '')}>
+            <span />
+            {mode === 'live' ? 'Voice ready' : 'Browser voice'}
+          </div>
+        </header>
+        <main>
+          <div className="workspace-switch" aria-label="Ledger workspace">
+            <button
+              className={scope === 'demo' ? 'active' : ''}
+              disabled={state.busy || stage === 'committing'}
+              onClick={() => {
+                if (scope !== 'demo') {
+                  controller.reset()
+                  switchScope('demo')
+                }
+              }}
+            >
+              {' '}
+              {l('Practice', 'ప్రాక్టీస్', 'अभ्यास')} <small>Demo</small>
+            </button>
+            <button
+              className={scope === 'personal' ? 'active' : ''}
+              disabled={state.busy || stage === 'committing'}
+              onClick={() => {
+                if (scope !== 'personal') {
+                  controller.reset()
+                  switchScope('personal')
+                }
+              }}
+            >
+              {l('My records', 'నా రికార్డులు', 'मेरे रिकॉर्ड')}
             </button>
           </div>
-        )}
-        <div className="trust">
-          <ShieldCheck size={15} />{' '}
-          {l(
-            'Ledger stored on this device.',
-            'రికార్డులు ఈ పరికరంలోనే ఉంటాయి.',
-            'बही इस डिवाइस पर सुरक्षित है।',
-          )}
-        </div>
-        {mode === 'live' && (
-          <p className="privacy-note">
-            Voice clips and spoken details are processed by the configured voice services.
+          <p className="workspace-note">
+            {scope === 'demo'
+              ? l(
+                  'Sample data · separate from your own wages',
+                  'నమూనా డేటా · మీ రికార్డులకు వేరు',
+                  'नमूना डेटा · आपके रिकॉर्ड से अलग',
+                )
+              : l(
+                  'Personal ledger · stored only on this device',
+                  'మీ రికార్డులు · ఈ పరికరంలో మాత్రమే',
+                  'निजी बही · केवल इस डिवाइस पर',
+                )}
           </p>
-        )}
-      </main>
-      <nav aria-label="Main navigation">
-        {(
-          [
-            { name: 'Speak', Icon: Mic },
-            { name: 'Ledger', Icon: BookOpen },
-            { name: 'Statement', Icon: FileText },
-          ] as const
-        ).map(({ name, Icon }) => (
-          <button
-            key={name}
-            disabled={stage === 'committing'}
-            aria-current={tab === name ? 'page' : undefined}
-            className={tab === name ? 'selected' : ''}
-            onClick={() => navigate(name)}
-          >
-            <span>
-              <Icon size={23} strokeWidth={tab === name ? 2.4 : 1.8} />
-            </span>
-            {name === 'Speak'
-              ? l('Speak', 'మాట్లాడు', 'बोलें')
-              : name === 'Ledger'
-                ? l('Ledger', 'లెక్కలు', 'बही')
-                : l('Statement', 'స్టేట్‌మెంట్', 'स्टेटमेंट')}
-          </button>
-        ))}
-      </nav>
-    </div>
+          {tab === 'Speak' && (
+            <SpeakScreen
+              scope={scope}
+              state={state}
+              controller={controller}
+              names={names}
+              navigate={navigate}
+              openStatement={openStatement}
+              shareEntry={shareEntry}
+            />
+          )}
+          {tab === 'Ledger' && (
+            <LedgerScreen
+              lang={state.lang}
+              reverseEntry={(id) => controller.reverse(id)}
+              rows={rows}
+              names={names}
+              openStatement={openStatement}
+              shareEntry={shareEntry}
+            />
+          )}
+          {tab === 'Statement' && (
+            <StatementScreen
+              demo={scope === 'demo'}
+              lang={state.lang}
+              rows={rows}
+              names={[...new Set([...names, selected].filter(Boolean))]}
+              selected={selected}
+              setSelected={setSelected}
+              share={share}
+              exporter={exporter}
+            />
+          )}
+          {tab === 'Ledger' && scope === 'personal' && (
+            <BackupPanel rows={rows} restore={(entries) => controller.restore(entries)} />
+          )}
+          {notice && (
+            <div className="notice" role="status">
+              <span>{notice}</span>
+              <button aria-label="Dismiss notice" onClick={() => controller.setNotice('')}>
+                ×
+              </button>
+            </div>
+          )}
+          <div className="trust">
+            <ShieldCheck size={15} />{' '}
+            {l(
+              'Ledger stored on this device.',
+              'రికార్డులు ఈ పరికరంలోనే ఉంటాయి.',
+              'बही इस डिवाइस पर सुरक्षित है।',
+            )}
+          </div>
+          {mode === 'live' && (
+            <p className="privacy-note">
+              Voice clips and spoken details are processed by the configured voice services.
+            </p>
+          )}
+        </main>
+        <nav aria-label="Main navigation">
+          {(
+            [
+              { name: 'Speak', Icon: Mic },
+              { name: 'Ledger', Icon: BookOpen },
+              { name: 'Statement', Icon: FileText },
+            ] as const
+          ).map(({ name, Icon }) => (
+            <button
+              key={name}
+              disabled={stage === 'committing'}
+              aria-current={tab === name ? 'page' : undefined}
+              className={tab === name ? 'selected' : ''}
+              onClick={() => navigate(name)}
+            >
+              <span>
+                <Icon size={23} strokeWidth={tab === name ? 2.4 : 1.8} />
+              </span>
+              {name === 'Speak'
+                ? l('Speak', 'మాట్లాడు', 'बोलें')
+                : name === 'Ledger'
+                  ? l('Ledger', 'లెక్కలు', 'बही')
+                  : l('Statement', 'స్టేట్‌మెంట్', 'स्टेटमेंट')}
+            </button>
+          ))}
+        </nav>
+      </div>
+    </UiLanguage.Provider>
   )
 }
 function App() {
-  const [legacy, setLegacy] = useState(false)
+  const [welcome, setWelcome] = useState(
+    () =>
+      !localStorage.getItem('sakshi-started') &&
+      !localStorage.getItem('sakshi-home') &&
+      !localStorage.getItem('sakshi-v4-practice-v1') &&
+      !sessionStorage.getItem('sakshi-v4-session') &&
+      !location.search,
+  )
+  const [legacy, setLegacy] = useState(
+    () =>
+      localStorage.getItem('sakshi-home') === 'personal' &&
+      !sessionStorage.getItem('sakshi-v4-session') &&
+      !location.search,
+  )
+  if (welcome)
+    return (
+      <Welcome
+        start={(personal) => {
+          localStorage.setItem('sakshi-started', 'yes')
+          if (personal) localStorage.setItem('sakshi-scope', 'personal')
+          localStorage.setItem('sakshi-home', personal ? 'personal' : 'shared')
+          setLegacy(personal)
+          setWelcome(false)
+        }}
+      />
+    )
   return legacy ? (
     <>
-      <button className="v4-legacy-back" onClick={() => setLegacy(false)}>
-        ← Back to shared Sakshi V4
+      <button
+        className="v4-legacy-back"
+        onClick={() => {
+          localStorage.setItem('sakshi-home', 'shared')
+          setLegacy(false)
+        }}
+      >
+        ← Back to shared Sakshi
       </button>
       <LegacyApp />
     </>
   ) : (
-    <SharedEmploymentApp openLegacy={() => setLegacy(true)} />
+    <SharedEmploymentApp
+      openLegacy={() => {
+        localStorage.setItem('sakshi-scope', 'personal')
+        localStorage.setItem('sakshi-home', 'personal')
+        setLegacy(true)
+      }}
+    />
   )
 }
 createRoot(document.getElementById('root')!).render(<App />)

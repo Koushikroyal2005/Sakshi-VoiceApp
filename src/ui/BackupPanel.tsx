@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { encryptBackup, decryptBackup } from '../domain/backup'
 import type { Entry } from '../ledger'
+import { Copy, useText } from '../employment/copy'
+import { useCopy } from '../employment/locale'
 export function BackupPanel({
   rows,
   restore,
@@ -8,6 +10,8 @@ export function BackupPanel({
   rows: Entry[]
   restore: (rows: Entry[]) => Promise<void>
 }) {
+  const t = useText(),
+    l = useCopy()
   const [password, setPassword] = useState(''),
     [message, setMessage] = useState(''),
     [busy, setBusy] = useState(false),
@@ -27,19 +31,20 @@ export function BackupPanel({
   }
   return (
     <details className="backup-panel">
-      <summary>Encrypted backup / restore</summary>
+      <summary>
+        <Copy text="Encrypted backup / restore" />
+      </summary>
       <p>
-        Save your personal records to a password-protected file. Keep the password safe; Sakshi
-        cannot recover it. No cloud upload.
+        <Copy text="Save your personal records to a password-protected file. Keep the password safe; Sakshi cannot recover it. No cloud upload." />
       </p>
       <label>
-        Backup password
+        <Copy text="Backup password" />
         <input
           type="password"
           autoComplete="off"
           value={password}
           minLength={8}
-          placeholder="At least 8 characters"
+          placeholder={t('At least 8 characters')}
           onChange={(e) => {
             setPassword(e.target.value)
             setDraft(null)
@@ -58,15 +63,15 @@ export function BackupPanel({
             a.download = 'sakshi-personal.sakshi'
             a.click()
             setTimeout(() => URL.revokeObjectURL(url), 5000)
-            setMessage('Encrypted backup downloaded.')
+            setMessage(t('Encrypted backup downloaded.'))
             setPassword('')
           })
         }
       >
-        Download encrypted backup
+        <Copy text="Download encrypted backup" />
       </button>
       <label className="backup-file">
-        Choose backup to restore
+        <Copy text="Choose backup to restore" />
         <input
           type="file"
           accept=".sakshi,application/json"
@@ -85,8 +90,11 @@ export function BackupPanel({
       {draft && (
         <>
           <p>
-            Review: merge {draft.length} records without deleting or overwriting your existing
-            entries.
+            {l(
+              `Merge ${draft.length} records without deleting or overwriting existing entries?`,
+              `ఇప్పటి రికార్డులు తొలగించకుండా ${draft.length} రికార్డులు కలపాలా?`,
+              `मौजूदा रिकॉर्ड मिटाए या बदले बिना ${draft.length} रिकॉर्ड मिलाएँ?`,
+            )}
           </p>
           <button
             className="primary full"
@@ -96,14 +104,14 @@ export function BackupPanel({
                 await restore(draft)
                 setDraft(null)
                 setPassword('')
-                setMessage('Backup merged successfully.')
+                setMessage(t('Backup merged successfully.'))
               })
             }
           >
-            Confirm merge
+            <Copy text="Confirm merge" />
           </button>
           <button className="secondary full" onClick={() => setDraft(null)}>
-            Cancel
+            <Copy text="Cancel" />
           </button>
         </>
       )}

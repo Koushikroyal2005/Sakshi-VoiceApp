@@ -11,6 +11,8 @@ import {
   portfolio,
 } from '../../shared/employment/model'
 import { istToday } from '../../shared/employment/engine'
+import { resolveVoiceDate, withoutVoiceDates, completeDateReply } from '../domain/voice-date'
+import type { VoiceAliases } from './voice-aliases'
 import {
   extractAmount,
   normalize,
@@ -21,20 +23,20 @@ import {
 export type VoicePlan =
   | { kind: 'command'; type: string; data: Record<string, unknown>; readback: string }
   | { kind: 'answer'; readback: string; destination?: 'statement'; relationshipId?: string }
-  | { kind: 'clarify'; readback: string; followUp?: 'person' | 'amount' }
+  | { kind: 'clarify'; readback: string; followUp?: 'person' | 'amount' | 'date' }
 const tr = (l: Lang, en: string, te: string, hi: string) =>
   l === 'te-IN' ? te : l === 'hi-IN' ? hi : en
 const nextDay = (d: string, n = 1) =>
   new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10)
 const nameOf = (s: EmploymentState, r: Relationship | undefined, actor: string) =>
   r ? s.people.find((p) => p.id === other(r, actor))?.name || r.label : 'Relationship'
-const dateOf = (s: string, today: string) =>
-  /tomorrow|రేపు|repu|कल|\bkal\b/.test(s)
-    ? nextDay(today)
-    : /yesterday|నిన్న|ninna|बीते कल/.test(s)
-      ? nextDay(today, -1)
-      : today
-function matching(s: EmploymentState, actor: string, rels: Relationship[], text: string) {
+function matching(
+  s: EmploymentState,
+  actor: string,
+  rels: Relationship[],
+  text: string,
+  aliases: VoiceAliases,
+) {
   const names = [...new Set(rels.map((r) => nameOf(s, r, actor)))]
   const found = matchingEmployers(text, names)
   // Built-in worker aliases for the practice persona and common transliterations.
@@ -47,7 +49,17 @@ function matching(s: EmploymentState, actor: string, rels: Relationship[], text:
   const matches = names.filter(
     (n) => found.includes(n) || (extra[n] || []).some((a) => normalize(text).includes(a)),
   )
-  return rels.filter((r) => matches.includes(nameOf(s, r, actor)))
+  return rels.filter(
+    (r) =>
+      matches.includes(nameOf(s, r, actor)) ||
+      (aliases[r.id] || []).some((alias) => {
+        const escaped = normalize(alias).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        return new RegExp(
+          '(?:^|[^\\p{L}\\p{M}\\p{N}])' + escaped + '(?=$|[^\\p{L}\\p{M}\\p{N}])',
+          'u',
+        ).test(text)
+      }),
+  )
 }
 export function interpretVoice(
   text: string,
@@ -56,6 +68,7 @@ export function interpretVoice(
   actor: string,
   selected: string,
   today = istToday(),
+  aliases: VoiceAliases = {},
 ): VoicePlan {
   const s = normalize(text.trim()),
     // Historical relationships still support settlement and statements.
@@ -66,7 +79,7 @@ export function interpretVoice(
       )
         ? allRels
         : allRels.filter((r) => !r.closedOn),
-    matched = matching(state, actor, rels, s)
+    matched = matching(state, actor, rels, s, aliases)
   const all = /\ball\b|anni|అన్ని|सभी|sabhi|sabko|everyone|कुल|total|మొత్తం/.test(s)
   const unknownNamed = matched.length === 0 && !!newEmployer(text)
   const exact =
@@ -81,7 +94,8 @@ export function interpretVoice(
   // A clarification can supply the name in a subsequent utterance.
   const exactSpoken = matched.length === 1 ? matched[0] : undefined
   const person = exact ? nameOf(state, exact, actor) : ''
-  const date = dateOf(s, today)
+  const resolvedDate = resolveVoiceDate(s, today)
+  const date = resolvedDate.date
   const unclear = (): VoicePlan => ({
     kind: 'clarify',
     ...(matched.length === 0 && !unknownNamed ? { followUp: 'person' as const } : {}),
@@ -93,6 +107,17 @@ export function interpretVoice(
     ),
   })
   if (!s || s.length > 500) return { kind: 'clarify', readback: 'Use one short request at a time.' }
+  if (resolvedDate.ambiguous)
+    return {
+      kind: 'clarify',
+      followUp: 'date',
+      readback: tr(
+        lang,
+        'Which date? Say yesterday, today, tomorrow, or choose a date.',
+        'ఏ తేదీ? నిన్న, ఈరోజు, రేపు చెప్పండి లేదా తేదీని ఎంచుకోండి.',
+        'कौन सी तारीख? बीते कल, आज, आने वाले कल बोलें या तारीख चुनें।',
+      ),
+    }
   if (/\b(?:don.t|do not|never|cancel|not|no)\b|नहीं|मत\s|లేదు|వద్దు|kaadu|ledu|nahi|mat karo/.test(s))
     return {
       kind: 'clarify',
@@ -399,7 +424,7 @@ export function interpretVoice(
         readback:
           'Payment direction does not match your role. Say wages paid by the employer to the worker.',
       }
-    const amount = extractAmount(s),
+    const amount = extractAmount(withoutVoiceDates(s)),
       ag = agreementAt(state, exact.id, date),
       kind = payment ? 'payment' : 'work'
     if (
@@ -499,11 +524,13 @@ export function interpretVoice(
 
 /** Only combine guided slots, never arbitrary failed commands or a new full request. */
 export function continueVoice(
-  previous: { text: string; slot: 'person' | 'amount' } | null,
+  previous: { text: string; slot: 'person' | 'amount' | 'date' } | null,
   reply: string,
+  today = istToday(),
 ): string {
   if (!previous || reply.length > 80) return reply
   const s = normalize(reply.trim())
+  if (previous.slot === 'date') return completeDateReply(previous.text, reply, today) || reply
   if (
     /\b(?:work|paid|payment|schedule|shift|leave|approve|balance|statement|today|tomorrow)\b|pani|kaam|baaki|icharu|diye|పని|సెలవు|काम|भुगतान|छुट्टी/.test(
       s,

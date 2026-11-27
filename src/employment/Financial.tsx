@@ -1,3 +1,6 @@
+import { Copy, useText } from './copy'
+import { BalanceExplanation } from './BalanceExplanation'
+import type { SubmissionResult } from './submission'
 import { useEffect, useState } from 'react'
 import {
   IndianRupee,
@@ -39,6 +42,7 @@ import {
   addDay,
 } from './common'
 import { WhatsAppShareAdapter } from '../domain/share'
+import { useCopy } from './locale'
 const share = new WhatsAppShareAdapter()
 function claimText(c: Claim, s: EmploymentState, actor: string, demo: boolean) {
   const history = s.events.filter((e) => e.entityId === c.id),
@@ -79,6 +83,9 @@ export function ClaimCard({
   busy: boolean
   demo: boolean
 }) {
+  const ui = useText()
+
+  const l = useCopy()
   const [action, setAction] = useState<'dispute' | 'counter' | 'reverse' | 'withdraw' | null>(null),
     [qr, setQr] = useState(''),
     [qerror, setQerror] = useState('')
@@ -204,16 +211,25 @@ export function ClaimCard({
               disabled={busy}
               onClick={() => void review('acknowledge')}
             >
-              Acknowledge {rupees(c.amount)}
+              {c.kind === 'payment'
+                ? roleOf(r, actor) === 'worker'
+                  ? l('Confirm I received ', 'నేను అందుకున్నాను ', 'मुझे भुगतान मिला ')
+                  : l('Confirm I paid ', 'నేను చెల్లించాను ', 'मैंने भुगतान किया ')
+                : l(
+                    'Agree to work record · ',
+                    'పని రికార్డు అంగీకరించండి · ',
+                    'काम का रिकॉर्ड स्वीकार करें · ',
+                  )}
+              {rupees(c.amount)}
             </button>
           )}
           {c.status === 'pending' && (
             <button className="v4-secondary" onClick={() => setAction('dispute')}>
-              Dispute
+              {l('Details differ', 'వివరాలు భిన్నం', 'विवरण अलग हैं')}
             </button>
           )}
           <button className="v4-secondary" onClick={() => setAction('counter')}>
-            Counter amount
+            {l('Suggest an amount', 'మొత్తం సూచించండి', 'रकम सुझाएँ')}
           </button>
         </div>
       )}
@@ -240,7 +256,7 @@ export function ClaimCard({
           onSubmit={async (e) => {
             e.preventDefault()
             const f = new FormData(e.currentTarget)
-            let ok = false
+            let ok: SubmissionResult = false
             if (action === 'reverse')
               ok = await submit('claim.propose', {
                 relationshipId: r.id,
@@ -294,7 +310,8 @@ export function ClaimCard({
               Submit {action}
             </button>
             <button type="button" className="v4-secondary" onClick={() => setAction(null)}>
-              Cancel
+              {' '}
+              <Copy text={'Cancel'} />{' '}
             </button>
           </div>
         </form>
@@ -365,6 +382,8 @@ export function ClaimForm({
   initialShift?: string
   onClose: () => void
 }) {
+  const ui = useText()
+
   const sh = state.shifts.find((x) => x.id === initialShift)
   const [rid, setRid] = useState(
       sh?.relationshipId || selected || state.relationships[0]?.id || '',
@@ -375,7 +394,7 @@ export function ClaimForm({
   const r = state.relationships.find((x) => x.id === rid),
     ag = agreementAt(state, rid, date)
   return (
-    <FormBox title="Report work or payment" onClose={onClose}>
+    <FormBox title={ui('Report work or payment')} onClose={onClose}>
       <form
         onSubmit={async (e) => {
           e.preventDefault()
@@ -398,7 +417,8 @@ export function ClaimForm({
       >
         <div className="v4-fields">
           <label>
-            Relationship
+            {' '}
+            <Copy text={'Relationship'} />{' '}
             <RelationPicker
               state={state}
               actor={actor}
@@ -408,7 +428,8 @@ export function ClaimForm({
             />
           </label>
           <label>
-            Record type
+            {' '}
+            <Copy text={'Record type'} />{' '}
             <select value={kind} onChange={(e) => setKind(e.target.value as ClaimKind)}>
               {['work', 'payment', 'advance', 'opening', 'bonus', 'reimbursement', 'deduction'].map(
                 (k) => (
@@ -416,13 +437,17 @@ export function ClaimForm({
                     {
                       (
                         {
-                          work: 'Completed work / salary',
-                          opening: 'Opening balance',
-                          payment: 'Payment received',
-                          advance: 'Advance',
-                          bonus: 'Bonus',
-                          reimbursement: 'Reimbursement',
-                          deduction: 'Deduction claim',
+                          work: ui('Completed work / salary'),
+                          opening: ui('Opening balance'),
+                          payment: ui(
+                            r && roleOf(r, actor) === 'employer'
+                              ? 'Payment paid'
+                              : 'Payment received',
+                          ),
+                          advance: ui('Advance'),
+                          bonus: ui('Bonus'),
+                          reimbursement: ui('Reimbursement'),
+                          deduction: ui('Deduction claim'),
                         } as Record<string, string>
                       )[k]
                     }
@@ -432,7 +457,8 @@ export function ClaimForm({
             </select>
           </label>
           <label>
-            Date
+            {' '}
+            <Copy text={'Date'} />{' '}
             <input
               type="date"
               value={date}
@@ -442,7 +468,8 @@ export function ClaimForm({
             />
           </label>
           <label>
-            Amount (₹)
+            {' '}
+            <Copy text={'Amount (₹)'} />{' '}
             <input
               key={rid + kind + date}
               name="amount"
@@ -454,7 +481,8 @@ export function ClaimForm({
             />
           </label>
           <label className="v4-span">
-            Description
+            {' '}
+            <Copy text={'Description'} />{' '}
             <input
               name="description"
               key={rid + kind}
@@ -466,21 +494,32 @@ export function ClaimForm({
           {['payment', 'advance'].includes(kind) && (
             <>
               <label>
-                Method
+                {' '}
+                <Copy text={'Method'} />{' '}
                 <select value={method} onChange={(e) => setMethod(e.target.value)}>
-                  <option value="cash">Cash</option>
+                  <option value="cash">
+                    {' '}
+                    <Copy text={'Cash'} />{' '}
+                  </option>
                   <option value="upi">UPI</option>
-                  <option value="bank">Bank transfer</option>
-                  <option value="other">Other</option>
+                  <option value="bank">
+                    {' '}
+                    <Copy text={'Bank transfer'} />{' '}
+                  </option>
+                  <option value="other">
+                    {' '}
+                    <Copy text={'Other'} />{' '}
+                  </option>
                 </select>
               </label>
               <label>
-                Payment reference (optional)
-                <input name="reference" maxLength={150} placeholder="Transaction reference" />
+                {' '}
+                <Copy text={'Payment reference (optional)'} />{' '}
+                <input name="reference" maxLength={150} placeholder={ui('Transaction reference')} />
               </label>
               <label>
-                Third-party payer (optional)
-                <input name="payer" maxLength={80} />
+                {' '}
+                <Copy text={'Third-party payer (optional)'} /> <input name="payer" maxLength={80} />
               </label>
             </>
           )}
@@ -494,14 +533,20 @@ export function ClaimForm({
           </p>
         )}
         <label className="v4-check">
-          <input type="checkbox" name="duplicate" /> This is a separate legitimate transaction (even
-          if similar)
+          <input type="checkbox" name="duplicate" />{' '}
+          <Copy text={'This is a separate legitimate transaction (even if similar)'} />{' '}
         </label>
         <p className="v4-note">
-          This is a claim, not an acknowledged wage or payment. The other party reviews it.
+          {' '}
+          <Copy
+            text={
+              'This is a claim, not an acknowledged wage or payment. The other party reviews it.'
+            }
+          />{' '}
         </p>
         <button className="v4-primary v4-full" disabled={busy || !rid}>
-          Submit for acknowledgement
+          {' '}
+          <Copy text={'Submit for acknowledgement'} />{' '}
         </button>
       </form>
     </FormBox>
@@ -518,6 +563,8 @@ function Statement({
   selected: string
   demo: boolean
 }) {
+  const ui = useText()
+
   const [from, setFrom] = useState(addDay(istToday(), -30)),
     [to, setTo] = useState(istToday()),
     [error, setError] = useState('')
@@ -616,8 +663,11 @@ function Statement({
       </div>
       <div className="v4-paper">
         <div className="v4-kicker">WORKER-MAINTAINED RECORD {demo ? ' · DEMO' : ''}</div>
-        <h3>{selected ? labelFor(state, selected, actor) : 'All relationships'}</h3>
-        <p>Opening balance {rupees(opening)}</p>
+        <h3>{selected ? labelFor(state, selected, actor) : ui('All relationships')}</h3>
+        <p>
+          {' '}
+          <Copy text={'Opening balance'} /> {rupees(opening)}
+        </p>
         {valid ? (
           <>
             <div className="v4-table">
@@ -672,7 +722,7 @@ function Statement({
           <MessageCircle size={16} /> WhatsApp
         </button>
         <button disabled={!valid} className="v4-secondary" onClick={pdf}>
-          <Download size={16} /> Download PDF
+          <Download size={16} /> <Copy text={'Download PDF'} />{' '}
         </button>
       </div>
       {error && <p>{error}</p>}
@@ -680,6 +730,8 @@ function Statement({
   )
 }
 export function Financial(props: ScreenProps & { initialStatement?: boolean }) {
+  const ui = useText()
+
   const { state, actor, selected, setSelected, submit, busy, demo } = props
   const [form, setForm] = useState<ClaimKind | null>(null),
     [status, setStatus] = useState('all'),
@@ -692,9 +744,11 @@ export function Financial(props: ScreenProps & { initialStatement?: boolean }) {
   return (
     <>
       <PageHeading
-        kicker="SHARED WAGE LEDGER"
-        title="Wages & payments"
-        sub="Both sides report. Only mutual acknowledgement changes the confirmed balance."
+        kicker={ui('SHARED WAGE LEDGER')}
+        title={ui('Wages & payments')}
+        sub={ui(
+          'Your reports remain visible while waiting. Agreed balances include only records acknowledged by both.',
+        )}
         action={
           <button
             className="v4-primary"
@@ -703,20 +757,27 @@ export function Financial(props: ScreenProps & { initialStatement?: boolean }) {
               setForm('work')
             }}
           >
-            <Plus size={19} /> New record
+            <Plus size={19} /> <Copy text={'New record'} />{' '}
           </button>
         }
       />
       <RelationPicker state={state} actor={actor} selected={selected} setSelected={setSelected} />
       <div className="v4-financial-summary">
         <div className="v4-summary-main">
-          <span>ACKNOWLEDGED PENDING</span>
-          <strong>{rupees(selected ? t.balance : p.receivable + p.payable)}</strong>
+          <span>
+            {' '}
+            <Copy text={'AGREED AMOUNT STILL OWED'} />{' '}
+          </span>
+          <strong>
+            {state.claims.some((c) => ids.includes(c.relationshipId))
+              ? rupees(selected ? t.balance : p.receivable + p.payable)
+              : '—'}
+          </strong>
           <small>
             {selected
               ? t.balance < 0
-                ? 'Credit / advance'
-                : 'Net wages owed'
+                ? ui('Credit / advance')
+                : ui('Net wages owed')
               : 'Gross outstanding · not netted across relationships'}
           </small>
           {!selected && (
@@ -727,17 +788,35 @@ export function Financial(props: ScreenProps & { initialStatement?: boolean }) {
           )}
         </div>
         <div>
-          <span>Worker-reported</span>
+          <span>
+            {' '}
+            <Copy text={'Worker’s account'} />{' '}
+          </span>
           <b>{rupees(t.workerReported)}</b>
-          <span>Employer-reported</span>
+          <span>
+            {' '}
+            <Copy text={'Employer’s account'} />{' '}
+          </span>
           <b>{rupees(t.employerReported)}</b>
         </div>
         <div>
-          <span>Unresolved claims</span>
+          <span>
+            {' '}
+            <Copy text={'Needs agreement'} />{' '}
+          </span>
           <b>{rupees(t.pending)}</b>
           <small>{t.count} to review</small>
         </div>
       </div>
+      <BalanceExplanation state={state} ids={ids} />
+      <p className="v6-consent">
+        {' '}
+        <Copy
+          text={
+            'These are separate views of the same records. Do not add them together. Acknowledgement records agreement between accounts; it does not independently prove payment.'
+          }
+        />{' '}
+      </p>
       <div className="v4-actions">
         <button
           className="v4-secondary"
@@ -746,7 +825,7 @@ export function Financial(props: ScreenProps & { initialStatement?: boolean }) {
             setForm('payment')
           }}
         >
-          <IndianRupee size={17} /> Record payment
+          <IndianRupee size={17} /> <Copy text={'Record payment'} />{' '}
         </button>
         {state.relationships.some((r) => r.employerId === actor) && (
           <button
@@ -757,7 +836,8 @@ export function Financial(props: ScreenProps & { initialStatement?: boolean }) {
               setStatement(false)
             }}
           >
-            Bulk payment
+            {' '}
+            <Copy text={'Bulk payment'} />{' '}
           </button>
         )}
         <button
@@ -767,7 +847,7 @@ export function Financial(props: ScreenProps & { initialStatement?: boolean }) {
             setForm(null)
           }}
         >
-          <FileText size={17} /> {statement ? 'History' : 'Statement'}
+          <FileText size={17} /> {statement ? ui('History') : ui('Statement')}
         </button>
       </div>
       {bulk && <BulkPayment {...props} onClose={() => setBulk(false)} />}
@@ -799,7 +879,7 @@ export function Financial(props: ScreenProps & { initialStatement?: boolean }) {
             rows.map((c) => <ClaimCard key={c.id} claim={c} {...props} />)
           ) : (
             <Empty
-              title="No records yet"
+              title={ui('No records yet')}
               description="Use the mic or report work, payment or an opening balance."
             />
           )}
@@ -816,6 +896,8 @@ function BulkPayment({
   busy,
   onClose,
 }: ScreenProps & { onClose: () => void }) {
+  const ui = useText()
+
   const rels = state.relationships.filter((r) => r.employerId === actor)
   return (
     <FormBox title="Report several payments" onClose={onClose}>
@@ -838,13 +920,18 @@ function BulkPayment({
       >
         <div className="v4-fields">
           <label>
-            Date
+            {' '}
+            <Copy text={'Date'} />{' '}
             <input type="date" name="date" defaultValue={istToday()} max={istToday()} required />
           </label>
           <label>
-            Method
+            {' '}
+            <Copy text={'Method'} />{' '}
             <select name="method">
-              <option value="cash">Cash</option>
+              <option value="cash">
+                {' '}
+                <Copy text={'Cash'} />{' '}
+              </option>
               <option value="upi">UPI</option>
               <option value="bank">Bank</option>
             </select>

@@ -1,3 +1,4 @@
+import { spokenCorrection } from './spoken-correction'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Lang } from '../../shared/contracts'
 import { type EmploymentState, other } from '../../shared/employment/model'
@@ -7,6 +8,9 @@ import { interpretVoice, continueVoice, type VoicePlan } from './voice-intents'
 import { mediaErrorMessage, observed, RingObservations } from '../voice/reliability'
 import { ApprovalGate, microphoneLease, type CaptureLease } from './voice-lifecycle'
 import { extractAmount, normalize } from '../domain/local-parser'
+import { type Submit, type SubmissionResult, submissionMessage, choose } from './submission'
+import { reviseClaim, claimReadback, describeChanges, type ClaimEdits } from './voice-review'
+import { readAliases } from './voice-aliases'
 /** Domain-specific workbench adapter. Components render snapshots; adapters own capture/playback. */
 export function useSharedVoice({
   state,
@@ -16,14 +20,18 @@ export function useSharedVoice({
   submit,
   busy,
   active,
+  demo,
+  queuedIds,
 }: {
   state: EmploymentState
   actor: string
   selected: string
   lang: Lang
-  submit: (type: string, data: Record<string, unknown>) => Promise<boolean>
+  submit: Submit
   busy: boolean
   active: boolean
+  demo: boolean
+  queuedIds?: string[]
 }) {
   const profiles = useMemo(createProfiles, []),
     [mode, setMode] = useState<'zero-key' | 'live'>('zero-key'),
@@ -32,15 +40,32 @@ export function useSharedVoice({
     [transcript, setTranscript] = useState(''),
     [partial, setPartial] = useState(''),
     [notice, setNotice] = useState(''),
-    [handsFree, setHandsFree] = useState(true),
+    [handsFree, setHandsFree] = useState(
+      () => localStorage.getItem('sakshi-spoken-follow-up') === 'on',
+    ),
     [level, setLevel] = useState(0),
     [talking, setTalking] = useState(false)
+  const [lastQueued, setLastQueued] = useState<string | null>(null)
+  const deliveryKey = queuedIds?.join('|')
+  useEffect(() => {
+    if (queuedIds && lastQueued && !busy && !queuedIds.includes(lastQueued)) {
+      setLastQueued(null)
+      setNotice(
+        choose(
+          lang,
+          'Local delivery queue cleared. Check Records for the current status.',
+          'పంపే జాబితా పూర్తయింది. ప్రస్తుత స్థితి కోసం రికార్డులు చూడండి.',
+          'स्थानीय भेजने की सूची खाली हुई। मौजूदा स्थिति रिकॉर्ड में देखें।',
+        ),
+      )
+    }
+  }, [deliveryKey, lastQueued, busy, lang])
   const capture = useRef<CaptureLease | null>(null),
     speech = useRef<AbortController | null>(null),
     generation = useRef(0),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     attempts = useRef(0),
-    context = useRef<{ text: string; slot: 'amount' | 'person' } | null>(null),
+    context = useRef<{ text: string; slot: 'amount' | 'person' | 'date' } | null>(null),
     currentPlan = useRef<VoicePlan | null>(null)
   const gate = useRef(new ApprovalGate<VoicePlan>()).current,
     observations = useRef(new RingObservations()).current,
@@ -67,6 +92,7 @@ export function useSharedVoice({
     setLevel(0)
     setTalking(false)
     setNotice('')
+    setLastQueued(null)
     setTranscript('')
   }
   useLayoutEffect(() => {
@@ -103,6 +129,7 @@ export function useSharedVoice({
     setPlan(p)
   }
   async function speak(text: string, example = false, follow = false) {
+    if (follow && !handsFreeRef.current) return
     speech.current?.abort()
     const c = new AbortController()
     speech.current = c
@@ -140,7 +167,14 @@ export function useSharedVoice({
       }
     } catch {
       if (!c.signal.aborted && mounted.current && g === generation.current)
-        setNotice('Audio unavailable. Read the response or tap the microphone.')
+        setNotice(
+          choose(
+            latest.current.lang,
+            'Audio unavailable. Read the response or tap the microphone.',
+            'ఆడియో అందుబాటులో లేదు. వివరాలు చదవండి లేదా మైక్ నొక్కండి.',
+            'आवाज़ उपलब्ध नहीं है। विवरण पढ़ें या माइक दबाएँ।',
+          ),
+        )
     } finally {
       if (speech.current === c) {
         speech.current = null
@@ -152,7 +186,14 @@ export function useSharedVoice({
     if (!p || p.kind !== 'command' || latest.current.busy || gate.saving) return
     if (!gate.take(p)) {
       remember(null)
-      setNotice('Confirmation expired. Say the request again.')
+      setNotice(
+        choose(
+          latest.current.lang,
+          'Confirmation expired. Say the request again.',
+          'నిర్ధారణ గడువు ముగిసింది. అభ్యర్థన మళ్లీ చెప్పండి.',
+          'पुष्टि का समय समाप्त हुआ। अनुरोध फिर बोलें।',
+        ),
+      )
       return
     }
     generation.current++
@@ -161,30 +202,34 @@ export function useSharedVoice({
     capture.current?.controller.abort()
     speech.current?.abort()
     setStage('saving')
-    let ok = false
+    let result: SubmissionResult = false
     try {
-      ok = await latest.current.submit(p.type, p.data)
+      result = await latest.current.submit(p.type, p.data)
+    } catch {
+      result = false
     } finally {
       gate.finish()
       if (mounted.current && g === generation.current) {
         remember(null)
         context.current = null
         setStage('idle')
-        setNotice(
-          ok
-            ? 'Request saved or queued. Check the ledger or sync status. Mutual confirmation is separate.'
-            : 'Request not saved. Check the error and review the latest record before retrying.',
-        )
+        setLastQueued(result && result.status === 'queued' ? result.commandId : null)
+        setNotice(submissionMessage(result, latest.current.lang))
       }
     }
   }
   async function handle(text: string, example = false) {
     if (gate.saving || latest.current.busy) return
     const c = latest.current
+    setLastQueued(null)
     setTranscript(text)
     setPartial('')
     setNotice('')
     if (currentPlan.current?.kind === 'command') {
+      if (/^(?:cancel(?: this)?|రద్దు|रद्द(?: करें)?)$/u.test(text.toLowerCase().trim())) {
+        cancel()
+        return
+      }
       const answer = confirmationAnswer(text)
       if (answer === 'yes') {
         await confirm()
@@ -194,55 +239,71 @@ export function useSharedVoice({
         cancel()
         return
       }
-      if (/no|kaadu|make it|actually|करे|नहीं|కాదు/.test(text.toLowerCase())) {
-        const p = currentPlan.current
-        const amount = extractAmount(normalize(text))
-        if (p.type === 'claim.propose' && amount !== null && !/\d+\.\d{3,}/.test(normalize(text))) {
-          const value = Math.round(amount * 100)
-          if (value > 0 && Number.isSafeInteger(value)) {
-            const next = {
-              ...p,
-              data: { ...p.data, amount: value },
-              readback:
-                'Correction: ' +
-                p.data.kind +
-                ' · ' +
-                value / 100 +
-                ' rupees · ' +
-                p.data.description +
-                ' · ' +
-                p.data.date +
-                ' (' +
-                c.state.people.find((person) =>
-                  c.state.relationships.some(
-                    (r) => r.id === p.data.relationshipId && other(r, c.actor) === person.id,
-                  ),
-                )?.name +
-                '). Confirm?',
-            }
-            remember(next)
-            setStage('idle')
-            void speak(next.readback, example, true)
-            return
-          }
-        }
+      const corrected = spokenCorrection(
+        currentPlan.current,
+        text,
+        c.state,
+        c.actor,
+        c.lang,
+        readAliases(c.actor, demo),
+      )
+      if (corrected) {
+        const change = describeChanges(currentPlan.current, corrected, c.state, c.actor, c.lang)
+        remember(corrected)
+        setStage('idle')
+        setNotice(change)
+        void speak(corrected.readback, example, true)
+        return
       }
-      setNotice('Say yes, no, or a clear correction. No record was submitted.')
+      setNotice(
+        choose(
+          c.lang,
+          'Say yes, cancel, or change the amount, person or date. Nothing was submitted.',
+          'అవును, రద్దు లేదా మొత్తం, వ్యక్తి, తేదీ మార్పు చెప్పండి. ఏదీ పంపలేదు.',
+          'हाँ, रद्द करें, या रकम, व्यक्ति या तारीख बदलें। कुछ नहीं भेजा गया।',
+        ),
+      )
       setStage('idle')
       return
     }
     const full = continueVoice(context.current, text)
-    const p = interpretVoice(full, c.lang, c.state, c.actor, c.selected)
+    const p = interpretVoice(
+      full,
+      c.lang,
+      c.state,
+      c.actor,
+      c.selected,
+      undefined,
+      readAliases(c.actor, demo),
+    )
+    if (p.kind === 'command' && p.type === 'claim.propose')
+      p.readback = claimReadback(p.data, c.state, c.actor, c.lang)
     remember(p)
     setStage('idle')
     context.current =
       p.kind === 'clarify' && p.followUp && full.length < 350
         ? { text: full, slot: p.followUp }
         : null
-    void speak(p.readback, example, p.kind === 'command' || (p.kind === 'clarify' && !!p.followUp))
+    if (handsFreeRef.current)
+      void speak(
+        p.readback,
+        example,
+        p.kind === 'command' || (p.kind === 'clarify' && !!p.followUp),
+      )
   }
   async function listen(auto = false) {
     if (gate.saving || latest.current.busy) return
+    if (!navigator.onLine) {
+      setNotice(
+        choose(
+          latest.current.lang,
+          'You are offline. Type a record; it will wait on this phone for sync.',
+          'ఇంటర్నెట్ లేదు. రికార్డును టైప్ చేయండి; ఈ ఫోన్‌లో సేవ్ అవుతుంది.',
+          'इंटरनेट नहीं है। रिकॉर्ड टाइप करें; यह इस फ़ोन पर सेव रहेगा।',
+        ),
+      )
+      return
+    }
     if (capture.current && !capture.current.controller.signal.aborted) {
       capture.current.stop()
       return
@@ -329,12 +390,48 @@ export function useSharedVoice({
   function toggleHandsFree() {
     handsFreeRef.current = !handsFreeRef.current
     setHandsFree(handsFreeRef.current)
+    localStorage.setItem('sakshi-spoken-follow-up', handsFreeRef.current ? 'on' : 'off')
+    if (!handsFreeRef.current) {
+      speech.current?.abort()
+      setTalking(false)
+    }
     clearTimeout(timer.current)
   }
   function stopSpeech() {
     speech.current?.abort()
     clearTimeout(timer.current)
     setTalking(false)
+  }
+  function edit(edits: ClaimEdits): boolean {
+    if (gate.saving || latest.current.busy || !currentPlan.current) return false
+    try {
+      const c = latest.current
+      const next = reviseClaim(currentPlan.current, edits, c.state, c.actor, c.lang)
+      const change = describeChanges(currentPlan.current, next, c.state, c.actor, c.lang)
+      generation.current++
+      capture.current?.controller.abort()
+      speech.current?.abort()
+      clearTimeout(timer.current)
+      remember(next)
+      context.current = null
+      setStage('idle')
+      setTalking(false)
+      setNotice(change)
+      return true
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Check the details.')
+      return false
+    }
+  }
+  function suspendReview(editing: boolean) {
+    generation.current++
+    capture.current?.controller.abort()
+    speech.current?.abort()
+    clearTimeout(timer.current)
+    setTalking(false)
+    gate.offer(
+      editing ? null : currentPlan.current?.kind === 'command' ? currentPlan.current : null,
+    )
   }
   return {
     mode,
@@ -354,6 +451,8 @@ export function useSharedVoice({
     textCommand,
     toggleHandsFree,
     stopSpeech,
+    edit,
+    suspendReview,
     diagnostics: () => observations.snapshot(),
   }
 }

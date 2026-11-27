@@ -218,6 +218,7 @@ export class VoiceController {
   }
   setHandsFree(value: boolean) {
     this.endFollowup()
+    if (!value) this.stopSpeech()
     this.update({ handsFree: value })
   }
   stopSpeech() {
@@ -254,6 +255,7 @@ export class VoiceController {
     }
   }
   private prompt(text: string, lang: Lang, op: Operation, example: boolean) {
+    if (!this.state.handsFree) return
     const playback = this.speak(text, lang, example ? 'zero-key' : op.profile.mode, op.id)
     const token = this.followGeneration
     void playback.then((ok) => {
@@ -478,19 +480,26 @@ export class VoiceController {
             'इस नाम का रिकॉर्ड नहीं मिला।',
           )
       this.update({ stage: 'answer', answer, last: result.employer, pending: null })
-      void this.speak(answer, lang, example ? 'zero-key' : op.profile.mode, op.id)
+      if (this.state.handsFree)
+        void this.speak(answer, lang, example ? 'zero-key' : op.profile.mode, op.id)
     } else {
       this.update({
         stage: 'idle',
         statementRequest: { id: op.id, employer: result.employer },
         last: result.employer,
       })
-      void this.speak(
-        localized(lang, 'Your statement is ready.', 'మీ Statement సిద్ధంగా ఉంది.', 'आपका स्टेटमेंट तैयार है।'),
-        lang,
-        example ? 'zero-key' : op.profile.mode,
-        op.id,
-      )
+      if (this.state.handsFree)
+        void this.speak(
+          localized(
+            lang,
+            'Your statement is ready.',
+            'మీ Statement సిద్ధంగా ఉంది.',
+            'आपका स्टेटमेंट तैयार है।',
+          ),
+          lang,
+          example ? 'zero-key' : op.profile.mode,
+          op.id,
+        )
     }
   }
   async confirm() {
@@ -529,12 +538,13 @@ export class VoiceController {
         last: entry.employer,
       })
       void this.refresh()
-      void this.speak(
-        localized(lang, 'Record saved.', 'నమోదు అయింది.', 'दर्ज हो गया।'),
-        lang,
-        this.state.mode,
-        turnId,
-      )
+      if (this.state.handsFree)
+        void this.speak(
+          localized(lang, 'Record saved.', 'నమోదు అయింది.', 'दर्ज हो गया।'),
+          lang,
+          this.state.mode,
+          turnId,
+        )
     } catch (e) {
       const pending = this.actions.pending
       this.update({

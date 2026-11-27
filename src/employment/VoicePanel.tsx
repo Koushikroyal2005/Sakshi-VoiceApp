@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { Copy } from './copy'
+import { useEffect, useRef, useState } from 'react'
 import {
   Mic,
   Square,
@@ -14,9 +15,11 @@ import {
 import { type Lang } from '../../shared/contracts'
 import { type EmploymentState, roleOf, other } from '../../shared/employment/model'
 import { useSharedVoice } from './use-shared-voice'
+import { type Submit, choose } from './submission'
+import { VoiceReview } from './VoiceReview'
 const copy = {
   'en-IN': {
-    prompt: 'Work, wages, calendar or leave. No typing needed.',
+    prompt: 'Tell me about work, a payment, or ask what is owed.',
     listening: 'Listening… tap to stop',
     requesting: 'Opening microphone…',
     processing: 'Understanding…',
@@ -24,7 +27,7 @@ const copy = {
     cancel: 'Cancel',
     hear: 'Hear',
     statement: 'Open statement',
-    fallback: 'Microphone not working? Use text',
+    fallback: 'Type instead',
     hide: 'Hide text input',
     off: 'Microphone off',
     auto: 'Auto follow-up',
@@ -76,6 +79,7 @@ export function VoicePanel({
   demo,
   busy,
   active,
+  queuedIds,
   openInbox,
   openStatement,
 }: {
@@ -83,17 +87,45 @@ export function VoicePanel({
   actor: string
   selected: string
   lang: Lang
-  submit: (t: string, d: Record<string, unknown>) => Promise<boolean>
+  submit: Submit
   demo: boolean
   busy: boolean
   active: boolean
+  queuedIds?: string[]
   openInbox: () => void
   openStatement: (relationshipId?: string) => void
 }) {
   const t = copy[lang]
   const [typed, setTyped] = useState(''),
     [showText, setShowText] = useState(false)
-  const voice = useSharedVoice({ state, actor, selected, lang, submit, busy, active })
+  const [editing, setEditing] = useState(false)
+  const voice = useSharedVoice({
+    state,
+    actor,
+    selected,
+    lang,
+    submit,
+    busy,
+    active,
+    demo,
+    queuedIds,
+  })
+  useEffect(() => setEditing(false), [voice.plan])
+  const l = (en: string, te: string, hi: string) => choose(lang, en, te, hi)
+  const [online, setOnline] = useState(navigator.onLine)
+  useEffect(() => {
+    const update = () => {
+      setOnline(navigator.onLine)
+      if (!navigator.onLine) setShowText(true)
+    }
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    update()
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
+  }, [])
   const {
     mode,
     stage,
@@ -113,6 +145,10 @@ export function VoicePanel({
     toggleHandsFree,
     stopSpeech,
   } = voice
+  const result = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (plan) result.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [plan])
   const rels = state.relationships.filter((r) => !r.closedOn),
     worker = selected
       ? rels.find((r) => r.id === selected)?.workerId === actor
@@ -170,9 +206,11 @@ export function VoicePanel({
     <section className="v4-voice">
       <div className="v4-voice-top">
         <span className="v4-kicker">
-          <AudioLines size={15} /> VOICE ASSISTANT
+          <AudioLines size={15} /> {l('YOUR VOICE NOTEBOOK', 'మీ మాటల పుస్తకం', 'आपकी आवाज़ की नोटबुक')}
         </span>
-        <span className="v4-pill">{mode === 'live' ? 'Live Voice' : 'Zero-key voice'}</span>
+        <span className="v4-pill">
+          {!online ? l('Offline', 'ఆఫ్‌లైన్', 'ऑफ़लाइन') : l('Voice ready', 'మాట్లాడవచ్చు', 'बोल सकते हैं')}
+        </span>
       </div>
       <div className="v4-voice-main">
         <button
@@ -184,7 +222,7 @@ export function VoicePanel({
                 ? 'Cancel microphone request'
                 : 'Start recording'
           }
-          disabled={busy || stage === 'saving' || stage === 'processing'}
+          disabled={editing || !online || busy || stage === 'saving' || stage === 'processing'}
           style={{ '--mic-level': level } as React.CSSProperties}
           onClick={() => (stage === 'requesting' ? cancel() : void listen())}
         >
@@ -202,34 +240,48 @@ export function VoicePanel({
                   : t.prompt}
           </p>
           <button className="v4-inline" aria-pressed={handsFree} onClick={toggleHandsFree}>
-            {t.auto} {handsFree ? 'ON' : 'OFF'}
+            {l(
+              'Spoken readback and follow-up',
+              'వివరాలు వినిపించి మళ్లీ వినడం',
+              'आवाज़ में विवरण और अगला सवाल',
+            )}{' '}
+            · {handsFree ? l('On', 'ఆన్', 'चालू') : l('Off', 'ఆఫ్', 'बंद')}
           </button>
         </div>
       </div>
       <div className="v5-voice-status" role="status">
         <span className={'v5-state-dot ' + (stage === 'listening' ? 'on' : '')} />
         {stage === 'saving'
-          ? 'Saving exact request…'
+          ? l('Saving your record…', 'మీ రికార్డు సేవ్ అవుతోంది…', 'आपका रिकॉर्ड सेव हो रहा है…')
           : stage === 'processing'
-            ? 'Transcribing…'
+            ? t.processing
             : stage === 'listening'
-              ? 'Microphone on'
+              ? t.listening
               : stage === 'requesting'
-                ? 'Waiting for permission'
+                ? t.requesting
                 : talking
-                  ? 'Speaking · microphone off'
+                  ? l('Speaking · microphone off', 'వివరాలు వినిపిస్తున్నాయి · మైక్ ఆఫ్', 'बोल रहा है · माइक बंद')
                   : t.off}
         {talking && (
           <button className="v4-inline" onClick={stopSpeech}>
-            <Square size={13} /> Stop audio
+            <Square size={13} /> {l('Stop audio', 'ఆడియో ఆపండి', 'आवाज़ रोकें')}
           </button>
         )}
         {(stage === 'processing' || stage === 'requesting' || stage === 'listening') && (
           <button className="v4-inline" onClick={cancel}>
-            <X size={15} /> Cancel
+            <X size={15} /> {t.cancel}
           </button>
         )}
       </div>
+      {!online && (
+        <p className="v4-warning" role="status">
+          {l(
+            'You are offline. Type a record below. Voice recognition needs a connection.',
+            'ఇంటర్నెట్ లేదు. కింద రికార్డును టైప్ చేయండి. మాటలను గుర్తించడానికి కనెక్షన్ అవసరం.',
+            'इंटरनेट नहीं है। नीचे रिकॉर्ड टाइप करें। आवाज़ पहचानने के लिए कनेक्शन चाहिए।',
+          )}
+        </p>
+      )}
       <button
         className="v4-inline v5-type-toggle"
         aria-expanded={showText}
@@ -242,22 +294,31 @@ export function VoicePanel({
           className="v5-text-entry"
           onSubmit={(e) => {
             e.preventDefault()
-            if (!typed.trim() || busy || stage === 'saving') return
+            if (!typed.trim() || editing || busy || stage === 'saving') return
             textCommand(typed)
             setTyped('')
           }}
         >
           <input
-            aria-label="Type a voice command"
-            placeholder="e.g. Sharma ji paid me 200"
+            aria-label={l(
+              'Type a record or question',
+              'రికార్డు లేదా ప్రశ్న టైప్ చేయండి',
+              'रिकॉर्ड या सवाल टाइप करें',
+            )}
+            placeholder={l(
+              'e.g. Sharma ji paid me 200',
+              'ఉదా. Sharma ji 200 rupayalu icharu',
+              'जैसे Sharma ji ne 200 rupaye diye',
+            )}
             maxLength={500}
+            disabled={editing || busy || stage === 'saving'}
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
           />
           <button
             aria-label="Submit text command"
             className="v4-primary"
-            disabled={!typed.trim() || busy || stage === 'saving'}
+            disabled={!typed.trim() || editing || busy || stage === 'saving'}
           >
             <Send size={18} />
           </button>
@@ -266,29 +327,82 @@ export function VoicePanel({
       {partial && <p className="v4-transcript">{partial}</p>}
       {transcript && <p className="v4-transcript">“{transcript}”</p>}
       {plan && (
-        <div className="v4-voice-result">
+        <div className="v4-voice-result" ref={result}>
           <span className="v4-kicker">
             {plan.kind === 'command' ? t.review : plan.kind === 'clarify' ? t.detail : t.says}
           </span>
-          <p>{plan.readback}</p>
+          {plan.kind === 'command' ? (
+            <VoiceReview
+              key={plan.readback}
+              plan={plan}
+              state={state}
+              actor={actor}
+              lang={lang}
+              disabled={busy || stage === 'saving'}
+              onEdit={voice.edit}
+              onEditingChange={(value) => {
+                setEditing(value)
+                voice.suspendReview(value)
+              }}
+            />
+          ) : (
+            <p>{plan.readback}</p>
+          )}
+          {plan.kind === 'clarify' && plan.followUp === 'date' && (
+            <div className="v6-date-choice">
+              {[
+                ['yesterday', l('Yesterday', 'నిన్న', 'बीते कल')],
+                ['today', l('Today', 'ఈరోజు', 'आज')],
+                ['tomorrow', l('Tomorrow', 'రేపు', 'आने वाले कल')],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  className="v4-secondary"
+                  disabled={busy}
+                  onClick={() => textCommand(value)}
+                >
+                  {label}
+                </button>
+              ))}
+              <label>
+                {l('Choose a date', 'తేదీ ఎంచుకోండి', 'तारीख चुनें')}
+                <input
+                  type="date"
+                  aria-label={l('Clarification date', 'తేదీ వివరము', 'तारीख स्पष्ट करें')}
+                  disabled={busy}
+                  onChange={(e) => {
+                    if (e.target.value) textCommand(e.target.value)
+                  }}
+                />
+              </label>
+            </div>
+          )}
           {plan.kind === 'command' && (
             <small className="v5-approval-note">
-              <Clock3 size={14} /> Review the exact action. Confirmation expires after 2 minutes.
+              <Clock3 size={14} />{' '}
+              {l(
+                'Check person, amount and date. Approval expires after 2 minutes.',
+                'వ్యక్తి, మొత్తం, తేదీ చూడండి. అంగీకారానికి 2 నిమిషాలు.',
+                'व्यक्ति, रकम और तारीख जाँचें। स्वीकृति 2 मिनट में समाप्त होती है।',
+              )}
             </small>
           )}
           <div className="v4-actions">
             {plan.kind === 'command' && (
               <button
                 className="v4-primary"
-                disabled={busy || stage === 'saving'}
+                disabled={editing || busy || stage === 'saving'}
                 onClick={() => void confirm()}
               >
-                <Check size={17} /> {t.confirm}
+                <Check size={17} />{' '}
+                {plan.type === 'claim.propose'
+                  ? l('Save this record', 'ఈ రికార్డు సేవ్ చేయండి', 'यह रिकॉर्ड सेव करें')
+                  : l('Acknowledge this request', 'ఈ అభ్యర్థన అంగీకరించండి', 'यह अनुरोध स्वीकार करें')}
               </button>
             )}
             <button
               className="v4-secondary"
-              disabled={stage === 'saving'}
+              disabled={editing || stage === 'saving'}
               onClick={() => void speak(plan.readback)}
             >
               <Volume2 size={17} /> {t.hear}
@@ -311,36 +425,42 @@ export function VoicePanel({
       )}
       {notice && (
         <p className="v4-note" role="status">
-          {notice}
+          <Copy text={notice} />
         </p>
       )}
       {demo && name && (
         <div className="v4-chips">
           {examples.map(([label, text]) => (
-            <button disabled={busy || stage === 'saving'} key={label} onClick={() => example(text)}>
+            <button
+              disabled={editing || busy || stage === 'saving'}
+              key={label}
+              onClick={() => example(text)}
+            >
               {label}
               <ChevronRight size={14} />
             </button>
           ))}
         </div>
       )}
-      <details className="v5-diagnostics">
-        <summary>Voice diagnostics</summary>
-        <p className="v4-note">
-          Measured stage timing only. No transcript, audio or amount is stored here.
-        </p>
-        {voice
-          .diagnostics()
-          .slice(-5)
-          .map((x, i) => (
-            <div key={i} className="v4-row">
-              <small>
-                {x.stage.toUpperCase()} · {x.provider} · {x.outcome}
-              </small>
-              <b>{x.durationMs} ms</b>
-            </div>
-          ))}
-      </details>
+      {demo && (
+        <details className="v5-diagnostics">
+          <summary>{l('Technical details', 'సాంకేతిక వివరాలు', 'तकनीकी विवरण')}</summary>
+          <p className="v4-note">
+            Measured stage timing only. No transcript, audio or amount is stored here.
+          </p>
+          {voice
+            .diagnostics()
+            .slice(-5)
+            .map((x, i) => (
+              <div key={i} className="v4-row">
+                <small>
+                  {x.stage.toUpperCase()} · {x.provider} · {x.outcome}
+                </small>
+                <b>{x.durationMs} ms</b>
+              </div>
+            ))}
+        </details>
+      )}
       {demo && (
         <small className="v4-note">
           Example buttons use the same command path; no microphone required.
